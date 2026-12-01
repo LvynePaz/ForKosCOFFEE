@@ -1,33 +1,28 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+/**
+ * View: Halaman Katalog Menu & Kustomisasi (UI-003)
+ * Arsitektur: MVC - View Layer (Presentation Only)
+ * Dokumen SDD: Bab 5.2.3 (UI-003)
+ *
+ * @var string $userName
+ * @var string $outletId
+ * @var string $outletName
+ * @var int    $cartCount
+ * @var int    $cartTotal
+ * @var array  $menuList
+ * @var array  $addons
+ */
+$userName   = $userName ?? ($_SESSION['user_name'] ?? 'Cikocut');
+$outletId   = $outletId ?? 'gc';
+$outletName = $outletName ?? 'ForKos Coffee GC';
+$cartCount  = $cartCount ?? 0;
+$cartTotal  = $cartTotal ?? 0;
+$addons     = $addons ?? [];
 
-$userName = $_SESSION['user_name'] ?? 'Cikocut';
-
-if (isset($_GET['outlet']) && in_array($_GET['outlet'], ['gc', 'batu_ampar'], true)) {
-    $_SESSION['selected_outlet'] = $_GET['outlet'];
-}
-
-$outletId   = $outletId ?? ($_SESSION['selected_outlet'] ?? 'gc');
-$outletName = ($outletId === 'batu_ampar') ? 'ForKos Coffee Batu Ampar' : 'ForKos Coffee GC';
-
-// Gunakan $cartCount & $cartTotal dari controller jika ada, atau hitung dari $_SESSION['cart']
-if (!isset($cartCount) || !isset($cartTotal)) {
-    $cartCount = 0;
-    $cartTotal = 0;
-    if (!empty($_SESSION['cart']) && is_array($_SESSION['cart'])) {
-        foreach ($_SESSION['cart'] as $c) {
-            $q = max(1, (int)($c['quantity'] ?? 1));
-            $h = (int)($c['harga'] ?? 0);
-            $cartCount += $q;
-            $cartTotal += ($q * $h);
-        }
-    }
-}
-
-// Ambil data dari controller ($menus atau $products) jika tersedia, atau gunakan daftar bawaan
-$rawItems = (!empty($menus) && is_array($menus)) ? $menus : ((!empty($products) && is_array($products)) ? $products : []);
+// Ambil data dari controller ($menuList / $menus / $products) jika tersedia, atau fallback bawaan
+$rawItems = (!empty($menuList) && is_array($menuList))
+    ? $menuList
+    : ((!empty($menus) && is_array($menus)) ? $menus : ((!empty($products) && is_array($products)) ? $products : []));
 
 $menuList = !empty($rawItems) ? $rawItems : [
     [
@@ -331,6 +326,7 @@ $menuList = !empty($rawItems) ? $rawItems : [
 
                         <a href="index.php?page=katalog&amp;action=add&amp;id=<?= urlencode((string)$id) ?>&amp;outlet=<?= urlencode((string)$outletId) ?>"
                            class="btn-add-cart text-decoration-none"
+                           onclick="return bukaModalAddon(event, <?= (int)$id ?>, '<?= htmlspecialchars($nama, ENT_QUOTES) ?>', <?= (int)$harga ?>)"
                            title="Tambah <?= htmlspecialchars($nama) ?> ke Keranjang">
                             <i class="bi bi-plus-lg"></i>
                         </a>
@@ -376,8 +372,69 @@ $menuList = !empty($rawItems) ? $rawItems : [
         </a>
     </div>
 
-    <!-- Script Pencarian & Filter Kategori -->
+    <!-- Modal Kustomisasi Add-on (Sesuai SDD UI-003) -->
+    <?php if (!empty($addons)): ?>
+    <div class="modal fade" id="addonModal" tabindex="-1" aria-labelledby="addonModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content rounded-4 border-0 shadow">
+                <form method="POST" action="index.php?page=katalog&amp;action=add&amp;outlet=<?= urlencode((string)$outletId) ?>">
+                    <input type="hidden" name="id" id="modalProductId" value="">
+                    <div class="modal-header border-bottom-0 pb-0">
+                        <div>
+                            <h5 class="modal-title fw-bold text-dark" id="addonModalLabel">Kustomisasi Pesanan</h5>
+                            <p class="text-muted small mb-0" id="modalProductMeta"></p>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body pt-3">
+                        <label class="form-label fw-bold small text-dark mb-2">Pilih Add-on / Preferensi</label>
+                        <div class="d-flex flex-column gap-2">
+                            <?php foreach ($addons as $idx => $ad): ?>
+                                <label class="border rounded-3 p-2 px-3 d-flex justify-content-between align-items-center" style="cursor:pointer;">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <input type="radio"
+                                               name="addon_id"
+                                               value="<?= (int)$ad['id_addon'] ?>"
+                                               class="form-check-input m-0"
+                                               <?= $idx === 0 ? 'checked' : '' ?>>
+                                        <span class="small fw-semibold text-dark"><?= htmlspecialchars($ad['nama_addon']) ?></span>
+                                    </div>
+                                    <span class="small fw-bold text-orange">
+                                        <?= (int)$ad['harga_tambahan'] > 0 ? '+Rp' . number_format((int)$ad['harga_tambahan'], 0, ',', '.') : 'Gratis' ?>
+                                    </span>
+                                </label>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top-0 pt-0">
+                        <button type="submit" class="btn w-100 rounded-pill py-2 fw-bold text-white" style="background-color: var(--tomoro-orange, #fa5a00);">
+                            <i class="bi bi-bag-plus me-1"></i> Masukkan Keranjang
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <?php endif; ?>
+
+    <!-- Bootstrap 5 JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Script Pencarian, Filter Kategori, & Modal Addon -->
     <script>
+        function bukaModalAddon(event, productId, productName, productPrice) {
+            const modalEl = document.getElementById('addonModal');
+            if (!modalEl || typeof bootstrap === 'undefined') {
+                return true; // fallback ke link GET langsung
+            }
+            event.preventDefault();
+            document.getElementById('modalProductId').value = productId;
+            document.getElementById('modalProductMeta').textContent = productName + ' • Rp' + Number(productPrice).toLocaleString('id-ID');
+            const modal = new bootstrap.Modal(modalEl);
+            modal.show();
+            return false;
+        }
+
         let kategoriAktif = 'Semua';
 
         function pilihKategori(kategori, tombol) {
