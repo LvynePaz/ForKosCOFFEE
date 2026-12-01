@@ -6,9 +6,11 @@
  *
  * @var string $title
  * @var string $message
+ * @var bool   $otpSent
  */
 $title   = $title ?? 'Login - ForKos Coffee';
 $message = $message ?? '';
+$otpSent = $otpSent ?? (!empty($_SESSION['otp_auth']['phone']) && time() <= (int)($_SESSION['otp_auth']['expires_at'] ?? 0));
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -184,33 +186,24 @@ $message = $message ?? '';
 </head>
 <body class="app-body">
 
-    <!-- Top Navbar Serasi dengan Halaman Home -->
-    <nav class="navbar navbar-light bg-white border-bottom sticky-top py-2">
-        <div class="container d-flex justify-content-between align-items-center">
+    <!-- Header Login: Logo + Kode UI-001 -->
+    <nav class="navbar navbar-light forkos-navbar sticky-top">
+        <div class="container d-flex align-items-center">
             <div class="d-flex align-items-center gap-2">
-                <a class="navbar-brand d-flex align-items-center gap-2 m-0" href="index.php?page=home">
+                <div class="navbar-brand d-flex align-items-center gap-2 m-0">
                     <div class="brand-mini-icon">
                         <i class="bi bi-cup-hot-fill text-white"></i>
                     </div>
                     <span class="fw-bold fs-6 brand-text">FORKOS <span class="text-orange">COFFEE</span></span>
-                </a>
+                </div>
                 <span class="badge-ui">UI-001</span>
             </div>
-            
-            <a href="index.php?page=home" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
-                <i class="bi bi-arrow-left me-1"></i> Kembali ke Beranda
-            </a>
         </div>
     </nav>
 
     <!-- Area Kartu Login Responsif -->
     <div class="login-wrapper">
         <div class="login-card">
-            
-            <!-- Badge Identifikasi Mockup SDD UI-001 -->
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <span class="badge-ui">UI-001</span>
-            </div>
 
             <!-- Logo & Identitas Brand -->
             <div class="text-center mb-4">
@@ -236,37 +229,41 @@ $message = $message ?? '';
                     <label class="form-label fw-bold text-dark mb-1" style="font-size: 0.82rem;">Nomor telepon</label>
                     <div class="input-group-phone-custom">
                         <span class="prefix-phone">+62</span>
-                        <input type="tel" name="phone" class="input-phone-field" placeholder="812 3456 7890" value="812 3456 7890" required>
+                        <input type="tel" id="phoneInput" name="phone" class="input-phone-field" placeholder="812 3456 7890" value="<?= htmlspecialchars($_POST['phone'] ?? '', ENT_QUOTES, 'UTF-8') ?>" required autofocus>
                     </div>
-                    <button type="button" class="btn-otp-action">Kirim OTP</button>
+                    <button type="button" id="btnSendOtp" class="btn-otp-action">Kirim OTP</button>
+                    <div id="otpStatus" class="small mt-2 d-none"></div>
                 </div>
 
-                <!-- Input 6 Digit Kotak OTP -->
-                <div class="mb-4">
-                    <label class="form-label fw-bold text-dark mb-2" style="font-size: 0.82rem;">Masukkan kode OTP</label>
-                    <div class="otp-inputs-wrapper">
-                        <input type="text" name="otp[]" maxlength="1" class="otp-digit-box" value="1" autofocus>
-                        <input type="text" name="otp[]" maxlength="1" class="otp-digit-box" value="2">
-                        <input type="text" name="otp[]" maxlength="1" class="otp-digit-box" value="3">
-                        <input type="text" name="otp[]" maxlength="1" class="otp-digit-box" value="4">
-                        <input type="text" name="otp[]" maxlength="1" class="otp-digit-box" value="5">
-                        <input type="text" name="otp[]" maxlength="1" class="otp-digit-box" value="6">
+                <!-- Area Verifikasi OTP (muncul setelah user klik Kirim OTP) -->
+                <div id="otpSection" class="<?= $otpSent ? '' : 'd-none' ?>">
+                    <div class="mb-4 mt-4">
+                        <label class="form-label fw-bold text-dark mb-2" style="font-size: 0.82rem;">Masukkan kode OTP</label>
+                        <div class="otp-inputs-wrapper">
+                            <input type="text" inputmode="numeric" name="otp[]" maxlength="1" class="otp-digit-box">
+                            <input type="text" inputmode="numeric" name="otp[]" maxlength="1" class="otp-digit-box">
+                            <input type="text" inputmode="numeric" name="otp[]" maxlength="1" class="otp-digit-box">
+                            <input type="text" inputmode="numeric" name="otp[]" maxlength="1" class="otp-digit-box">
+                            <input type="text" inputmode="numeric" name="otp[]" maxlength="1" class="otp-digit-box">
+                            <input type="text" inputmode="numeric" name="otp[]" maxlength="1" class="otp-digit-box">
+                        </div>
                     </div>
-                </div>
 
-                <!-- Tombol Submit Verifikasi -->
-                <button type="submit" class="btn-verify-action mb-2">Verifikasi</button>
-                <p class="text-center text-muted small mb-0" style="font-size: 0.72rem;">Validasi Berhasil setelah verifikasi</p>
+                    <!-- Tombol Submit Verifikasi -->
+                    <button type="submit" class="btn-verify-action mb-2">Verifikasi</button>
+                    <p class="text-center text-muted small mb-0" style="font-size: 0.72rem;">Validasi Berhasil setelah verifikasi</p>
+                </div>
             </form>
 
         </div>
     </div>
 
-    <!-- Script Otomatis Pindah Kotak Input OTP -->
+    <!-- Script Otomatis Pindah Kotak Input OTP & Kirim OTP via Fonnte -->
     <script>
         const otpInputs = document.querySelectorAll('.otp-digit-box');
         otpInputs.forEach((input, index) => {
             input.addEventListener('input', () => {
+                input.value = input.value.replace(/\D/g, '').slice(0, 1);
                 if (input.value && index < otpInputs.length - 1) {
                     otpInputs[index + 1].focus();
                 }
@@ -276,6 +273,80 @@ $message = $message ?? '';
                     otpInputs[index - 1].focus();
                 }
             });
+            input.addEventListener('paste', (e) => {
+                const pasted = (e.clipboardData?.getData('text') || '').replace(/\D/g, '').slice(0, otpInputs.length);
+                if (pasted.length > 1) {
+                    e.preventDefault();
+                    pasted.split('').forEach((digit, i) => { otpInputs[i].value = digit; });
+                    otpInputs[Math.min(pasted.length, otpInputs.length) - 1].focus();
+                }
+            });
+        });
+
+        const btnSendOtp = document.getElementById('btnSendOtp');
+        const phoneInput = document.getElementById('phoneInput');
+        const otpStatus = document.getElementById('otpStatus');
+        const otpSection = document.getElementById('otpSection');
+        let countdownTimer = null;
+
+        phoneInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && otpSection.classList.contains('d-none')) {
+                e.preventDefault();
+                btnSendOtp.click();
+            }
+        });
+
+        function setOtpStatus(text, isError) {
+            otpStatus.textContent = text;
+            otpStatus.className = 'small mt-2 ' + (isError ? 'text-danger' : 'text-success');
+        }
+
+        btnSendOtp.addEventListener('click', async () => {
+            const phone = phoneInput.value.trim();
+            if (!phone) {
+                setOtpStatus('Masukkan nomor WhatsApp terlebih dahulu.', true);
+                phoneInput.focus();
+                return;
+            }
+
+            btnSendOtp.disabled = true;
+            btnSendOtp.textContent = 'Mengirim...';
+
+            try {
+                const body = new URLSearchParams({ phone });
+                const res = await fetch('index.php?page=send-otp', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body
+                });
+                const data = await res.json();
+                setOtpStatus(data.message || 'Gagal mengirim OTP.', !data.ok);
+
+                if (data.ok) {
+                    otpSection.classList.remove('d-none');
+                    otpInputs.forEach(el => { el.value = ''; });
+                    otpInputs[0].focus();
+                    let seconds = 30;
+                    btnSendOtp.textContent = `Kirim Ulang (${seconds}d)`;
+                    clearInterval(countdownTimer);
+                    countdownTimer = setInterval(() => {
+                        seconds -= 1;
+                        if (seconds <= 0) {
+                            clearInterval(countdownTimer);
+                            btnSendOtp.disabled = false;
+                            btnSendOtp.textContent = 'Kirim OTP';
+                        } else {
+                            btnSendOtp.textContent = `Kirim Ulang (${seconds}d)`;
+                        }
+                    }, 1000);
+                    return;
+                }
+            } catch (err) {
+                setOtpStatus('Gagal menghubungi server. Coba lagi.', true);
+            }
+
+            btnSendOtp.disabled = false;
+            btnSendOtp.textContent = 'Kirim OTP';
         });
     </script>
 </body>

@@ -85,17 +85,6 @@ body.app-body {
     transform: translateY(1px);
 }
 
-/* Avatar Pengguna */
-.avatar-circle {
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    background-color: #333333;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-}
-
 /* Menu Utama (Grid Buttons) */
 .menu-item-btn {
     background: #ffffff;
@@ -291,4 +280,100 @@ html {
 .forkos-nav-link.active {
     color: #fa5a00 !important;
     font-weight: 700;
+}
+
+/* Profile Dropdown Popover */
+.profile-menu {
+    position: relative;
+}
+
+.profile-trigger {
+    list-style: none;
+    cursor: pointer;
+}
+
+.profile-trigger::-webkit-details-marker {
+    display: none;
+}
+
+.profile-chevron {
+    font-size: 0.7rem;
+    transition: transform 0.16s ease;
+}
+
+.profile-menu[open] .profile-chevron {
+    transform: rotate(180deg);
+}
+
+.profile-popover {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    min-width: 224px;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 16px;
+    box-shadow: 0 12px 30px rgba(17, 24, 39, 0.12);
+    padding: 8px;
+    z-index: 1050;
+}
+
+.profile-popover-head {
+    padding: 8px 10px 6px;
+}
+
+.profile-popover-name {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: #111827;
+}
+
+.profile-popover-sub {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 2px;
+    font-size: 0.74rem;
+    color: #6b7280;
+}
+
+.profile-status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #16a34a;
+    flex-shrink: 0;
+}
+
+.profile-popover-divider {
+    height: 1px;
+    background: #f1f3f5;
+    margin: 6px 0;
+}
+
+.profile-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 10px;
+    border-radius: 10px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #1f242d;
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.profile-menu-item:hover {
+    background: #fff5ef;
+    color: var(--tomoro-orange);
+}
+
+.profile-menu-danger {
+    color: #dc2626;
+}
+
+.profile-menu-danger:hover {
+    background: #fef2f2;
+    color: #b91c1c;
 }

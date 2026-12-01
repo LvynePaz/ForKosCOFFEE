@@ -15,37 +15,66 @@ class User {
     }
 
     /**
-     * Membersihkan format nomor telepon (hanya digit, hapus awalan +62/62/0)
+     * Menormalkan nomor HP Indonesia ke format 628xxx (atau string kosong jika tidak valid).
      */
-    public function normalizePhone(string $phone): string {
+    public static function normalizePhone(string $phone): string {
         $digits = preg_replace('/\D+/', '', $phone) ?? '';
-        if (str_starts_with($digits, '62')) {
-            $digits = substr($digits, 2);
-        } elseif (str_starts_with($digits, '0')) {
-            $digits = substr($digits, 1);
+        if ($digits === '') {
+            return '';
         }
-        return $digits;
+
+        if (str_starts_with($digits, '0')) {
+            $digits = '62' . substr($digits, 1);
+        } elseif (!str_starts_with($digits, '62')) {
+            $digits = '62' . $digits;
+        }
+
+        $len = strlen($digits);
+        return ($len >= 10 && $len <= 15) ? $digits : '';
     }
 
     /**
-     * Mencari pengguna berdasarkan nomor telepon atau mendaftarkan otomatis jika baru
+     * Membuat OTP acak 6 digit dan menyimpannya sementara di sesi (berlaku 5 menit).
+     */
+    public function generateAndStoreOtp(string $normalizedPhone): string {
+        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+            session_start();
+        }
+
+        $otp = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $_SESSION['otp_auth'] = [
+            'phone'      => $normalizedPhone,
+            'code_hash'  => password_hash($otp, PASSWORD_DEFAULT),
+            'expires_at' => time() + 300,
+            'sent_at'    => time(),
+            'attempts'   => 0,
+        ];
+
+        return $otp;
+    }
+
+    /**
+     * Mencari pengguna berdasarkan nomor telepon atau mendaftarkan otomatis jika baru ke tabel `pengguna`
      */
     public function findOrCreateByPhone(string $rawPhone): array {
-        $normalized = $this->normalizePhone($rawPhone);
+        $normalized = self::normalizePhone($rawPhone);
         if ($normalized === '') {
             throw new InvalidArgumentException('Nomor telepon tidak valid.');
         }
 
-        // Cek nomor telepon (mendukung format tersimpan dengan atau tanpa awalan 0)
+        $without62 = substr($normalized, 2); // 812xxx
+        $withZero  = '0' . $without62;       // 0812xxx
+
         $stmt = $this->db->prepare(
             "SELECT id_pengguna, nama, email, no_telepon 
              FROM pengguna 
-             WHERE no_telepon = :p1 OR no_telepon = :p2 
+             WHERE no_telepon = :p1 OR no_telepon = :p2 OR no_telepon = :p3
              LIMIT 1"
         );
         $stmt->execute([
             ':p1' => $normalized,
-            ':p2' => '0' . $normalized
+            ':p2' => $without62,
+            ':p3' => $withZero
         ]);
         $user = $stmt->fetch();
 
@@ -53,7 +82,6 @@ class User {
             return $user;
         }
 
-        // Buat akun pelanggan baru jika nomor belum terdaftar di database
         $defaultName  = 'Pelanggan ' . substr($normalized, -4);
         $defaultEmail = 'user_' . $normalized . '@forkos.local';
         $defaultPass  = password_hash('otp_login_' . $normalized, PASSWORD_DEFAULT);
@@ -78,25 +106,42 @@ class User {
     }
 
     /**
-     * Memverifikasi login berbasis nomor telepon & OTP (Sesuai SDD UI-001)
+     * Memverifikasi login berbasis nomor telepon & OTP 6-digit lalu sinkronisasi ke tabel `pengguna`
      */
     public function verifyPhoneAndOtp(string $phone, string $otp): bool {
-        $normalized = $this->normalizePhone($phone);
-        $cleanOtp   = preg_replace('/\D+/', '', $otp) ?? '';
-
-        if (strlen($normalized) < 8 || strlen($cleanOtp) < 4) {
-            return false;
-        }
-
-        $user = $this->findOrCreateByPhone($normalized);
-
         if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
             session_start();
         }
 
+        $normalizedPhone = self::normalizePhone($phone);
+        $otp    = preg_replace('/\D+/', '', $otp) ?? '';
+        $record = $_SESSION['otp_auth'] ?? null;
+
+        if ($normalizedPhone === '' || strlen($otp) !== 6 || !is_array($record)) {
+            return false;
+        }
+
+        if (time() > (int)($record['expires_at'] ?? 0) || !hash_equals((string)($record['phone'] ?? ''), $normalizedPhone)) {
+            unset($_SESSION['otp_auth']);
+            return false;
+        }
+
+        if ((int)($record['attempts'] ?? 0) >= 5) {
+            unset($_SESSION['otp_auth']);
+            return false;
+        }
+
+        if (!password_verify($otp, (string)($record['code_hash'] ?? ''))) {
+            $_SESSION['otp_auth']['attempts'] = (int)($record['attempts'] ?? 0) + 1;
+            return false;
+        }
+
+        unset($_SESSION['otp_auth']);
+
+        $user = $this->findOrCreateByPhone($normalizedPhone);
         $_SESSION['user_id']    = (int)$user['id_pengguna'];
         $_SESSION['user_name']  = $user['nama'];
-        $_SESSION['user_phone'] = $user['no_telepon'];
+        $_SESSION['user_phone'] = $normalizedPhone;
 
         return true;
     }
@@ -127,7 +172,7 @@ class User {
             return (int)$first['id_pengguna'];
         }
 
-        $created = $this->findOrCreateByPhone('81234567890');
+        $created = $this->findOrCreateByPhone('6281234567890');
         $_SESSION['user_id']   = (int)$created['id_pengguna'];
         $_SESSION['user_name'] = $created['nama'];
         return (int)$created['id_pengguna'];

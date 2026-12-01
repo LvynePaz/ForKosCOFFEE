@@ -40,7 +40,7 @@ class OrderController {
      * Menampilkan daftar riwayat pesanan dari database (Menu Pesanan)
      */
     public function index(): void {
-        if (session_status() === PHP_SESSION_NONE) {
+        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
             session_start();
         }
 
@@ -57,7 +57,7 @@ class OrderController {
      * Memproses checkout ke database (POST) dan menampilkan detail pelacakan QR (UI-005)
      */
     public function tracking(): void {
-        if (session_status() === PHP_SESSION_NONE) {
+        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
             session_start();
         }
 
@@ -109,6 +109,12 @@ class OrderController {
             );
 
             $_SESSION['active_order'] = $createdOrder;
+
+            // Cadangan persisten JSON sesuai fitur tim
+            $sessionsDir = dirname(__DIR__, 2) . '/sessions';
+            if (is_dir($sessionsDir) && is_writable($sessionsDir)) {
+                @file_put_contents($sessionsDir . '/active_order.json', json_encode($createdOrder));
+            }
 
             unset(
                 $_SESSION['checkout_voucher'],
