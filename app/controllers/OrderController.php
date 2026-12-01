@@ -2,7 +2,7 @@
 /**
  * Controller OrderController
  * Arsitektur: MVC - Controller Layer
- * Dokumen SDD: Bab 1.4 & Bab 5.2.5 (UI-005 Halaman Detail Pelacakan Status Pesanan & Pick-up Code)
+ * Dokumen SDD: Bab 1.4 & Bab 5.2.5 (UI-005 Halaman Daftar & Detail Pelacakan Status Pesanan)
  */
 
 require_once dirname(__DIR__) . '/models/Product.php';
@@ -16,12 +16,20 @@ class OrderController {
     }
 
     /**
-     * Menampilkan halaman pelacakan status pesanan aktif (UI-005)
+     * Menampilkan daftar riwayat pesanan yang sudah dibuat (Menu Pesanan)
      */
     public function index(): void {
-        $this->tracking();
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+
+        $orders = $_SESSION['order_history'] ?? [];
+        $this->renderView('pesanan', ['orders' => $orders]);
     }
 
+    /**
+     * Memproses pembayaran baru (POST) dan menampilkan halaman pelacakan QR (UI-005)
+     */
     public function tracking(): void {
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
@@ -29,7 +37,7 @@ class OrderController {
 
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $payment = $_POST['pembayaran'] ?? 'qris';
-            $outletId = $_POST['outlet'] ?? 'gc';
+            $outletId = $_POST['outlet'] ?? ($_SESSION['selected_outlet'] ?? 'gc');
             $outlets = [
                 'gc' => 'ForKos Coffee GC',
                 'batu_ampar' => 'ForKos Coffee Batu Ampar'
@@ -88,21 +96,24 @@ class OrderController {
             }
 
             $serviceFee = 2000;
-            // Hitung ulang diskon di server agar total pesanan tidak bergantung pada nilai dari browser.
+
+            // Inisialisasi model voucher dan hitung ulang diskon di server
             $voucherModel = new Voucher();
             $voucherCode = $_SESSION['checkout_voucher'] ?? '';
-            $voucher = is_string($voucherCode) ? $voucherModel->findActive($voucherCode) : null;
-            $discount = $voucher !== null && $voucherModel->isEligible($voucher, $subtotal)
+            $voucher = ($voucherCode !== '' && is_string($voucherCode))
+                ? $voucherModel->findActive($voucherCode)
+                : null;
+            $discount = ($voucher !== null && $voucherModel->isEligible($voucher, $subtotal))
                 ? $voucherModel->calculateDiscount($voucher, $subtotal)
                 : 0;
             $totalHarga = max(0, $subtotal + $serviceFee - $discount);
 
-            $_SESSION['active_order'] = [
+            $newOrder = [
                 'id_pesanan' => 'FKS-' . date('ymd') . '-' . random_int(1000, 9999),
                 'outlet' => $outletName,
                 'status' => 'Sedang Dibuat',
                 'estimasi' => 'Barista sedang meracik pesananmu',
-                'pick_up_code' => 'A 127',
+                'pick_up_code' => 'A ' . random_int(100, 999),
                 'outlet_id' => $outletId,
                 'items' => $orderItems,
                 'item_id' => $orderItems[0]['id'],
@@ -114,8 +125,17 @@ class OrderController {
                 'diskon_voucher' => $discount,
                 'voucher' => $discount > 0 ? $voucher['kode'] : null,
                 'total_harga' => $totalHarga,
-                'pembayaran' => $payment
+                'pembayaran' => $payment,
+                'created_at' => date('Y-m-d H:i:s')
             ];
+
+            $_SESSION['active_order'] = $newOrder;
+
+            // Simpan ke daftar riwayat pesanan session (pesanan terbaru di paling atas)
+            if (!isset($_SESSION['order_history']) || !is_array($_SESSION['order_history'])) {
+                $_SESSION['order_history'] = [];
+            }
+            array_unshift($_SESSION['order_history'], $newOrder);
 
             // Kosongkan keranjang setelah order dibuat
             $_SESSION['cart'] = [];
@@ -129,30 +149,44 @@ class OrderController {
             exit;
         }
 
-        $order = $_SESSION['active_order'] ?? [
-            'id_pesanan' => 'FKS-240517-0832',
-            'outlet' => 'ForKos GC',
-            'status' => 'Sedang Dibuat',
-            'estimasi' => 'Barista sedang meracik kopimu',
-            'pick_up_code' => 'A 127',
-            'outlet_id' => 'gc',
-            'items' => [
-                [
-                    'id' => 1,
-                    'nama' => 'Caramel Macchiato',
-                    'quantity' => 1,
-                    'harga' => 28000,
-                    'kustomisasi' => 'Reguler • Gula Normal'
-                ]
-            ],
-            'item_id' => 1,
-            'item_nama' => 'Caramel Macchiato',
-            'kuantitas' => 1,
-            'kustomisasi' => 'Reguler, Normal Ice, Less Sugar',
-            'subtotal' => 28000,
-            'biaya_layanan' => 2000,
-            'total_harga' => 30000
-        ];
+        // Jika membuka pelacakan dengan parameter ?id=..., cari di riwayat pesanan
+        $requestedId = $_GET['id'] ?? null;
+        $order = null;
+        if ($requestedId && !empty($_SESSION['order_history'])) {
+            foreach ($_SESSION['order_history'] as $hist) {
+                if (($hist['id_pesanan'] ?? '') === $requestedId) {
+                    $order = $hist;
+                    break;
+                }
+            }
+        }
+
+        if ($order === null) {
+            $order = $_SESSION['active_order'] ?? [
+                'id_pesanan' => 'FKS-240517-0832',
+                'outlet' => 'ForKos Coffee GC',
+                'status' => 'Sedang Dibuat',
+                'estimasi' => 'Barista sedang meracik kopimu',
+                'pick_up_code' => 'A 127',
+                'outlet_id' => 'gc',
+                'items' => [
+                    [
+                        'id' => 1,
+                        'nama' => 'Caramel Macchiato',
+                        'quantity' => 1,
+                        'harga' => 28000,
+                        'kustomisasi' => 'Reguler • Gula Normal'
+                    ]
+                ],
+                'item_id' => 1,
+                'item_nama' => 'Caramel Macchiato',
+                'kuantitas' => 1,
+                'kustomisasi' => 'Reguler, Normal Ice, Less Sugar',
+                'subtotal' => 28000,
+                'biaya_layanan' => 2000,
+                'total_harga' => 30000
+            ];
+        }
 
         $this->renderView('pelacakan', ['order' => $order]);
     }
