@@ -5,190 +5,148 @@
  * Dokumen SDD: Bab 1.4 & Bab 5.2.5 (UI-005 Halaman Daftar & Detail Pelacakan Status Pesanan)
  */
 
+require_once dirname(__DIR__) . '/models/Order.php';
+require_once dirname(__DIR__) . '/models/Cart.php';
+require_once dirname(__DIR__) . '/models/Outlet.php';
 require_once dirname(__DIR__) . '/models/Product.php';
 require_once dirname(__DIR__) . '/models/Voucher.php';
+require_once dirname(__DIR__) . '/models/User.php';
 
 class OrderController {
-    private ?Product $productModel;
+    private Order $orderModel;
+    private Cart $cartModel;
+    private Outlet $outletModel;
+    private Product $productModel;
+    private Voucher $voucherModel;
+    private User $userModel;
 
-    public function __construct(?Product $productModel = null) {
-        $this->productModel = $productModel;
+    public function __construct(
+        ?Order $orderModel = null,
+        ?Cart $cartModel = null,
+        ?Outlet $outletModel = null,
+        ?Product $productModel = null,
+        ?Voucher $voucherModel = null,
+        ?User $userModel = null
+    ) {
+        $this->orderModel   = $orderModel ?? new Order();
+        $this->cartModel    = $cartModel ?? new Cart();
+        $this->outletModel  = $outletModel ?? new Outlet();
+        $this->productModel = $productModel ?? new Product();
+        $this->voucherModel = $voucherModel ?? new Voucher();
+        $this->userModel    = $userModel ?? new User();
     }
 
     /**
-     * Menampilkan daftar riwayat pesanan yang sudah dibuat (Menu Pesanan)
+     * Menampilkan daftar riwayat pesanan dari database (Menu Pesanan)
      */
     public function index(): void {
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
         }
 
-        $orders = $_SESSION['order_history'] ?? [];
-        $this->renderView('pesanan', ['orders' => $orders]);
+        $userId = $this->userModel->getActiveUserId();
+        $orders = $this->orderModel->getOrdersByUser($userId);
+
+        $this->renderView('pesanan', [
+            'userName' => $_SESSION['user_name'] ?? 'Cikocut',
+            'orders'   => $orders
+        ]);
     }
 
     /**
-     * Memproses pembayaran baru (POST) dan menampilkan halaman pelacakan QR (UI-005)
+     * Memproses checkout ke database (POST) dan menampilkan detail pelacakan QR (UI-005)
      */
     public function tracking(): void {
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
         }
 
+        $userId = $this->userModel->getActiveUserId();
+
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-            $payment = $_POST['pembayaran'] ?? 'qris';
-            $outletId = $_POST['outlet'] ?? ($_SESSION['selected_outlet'] ?? 'gc');
-            $outlets = [
-                'gc' => 'ForKos Coffee GC',
-                'batu_ampar' => 'ForKos Coffee Batu Ampar'
-            ];
-            $outletName = $outlets[$outletId] ?? 'ForKos Coffee GC';
+            $payment         = (string)($_POST['pembayaran'] ?? 'qris');
+            $outletIdent     = $_POST['outlet'] ?? ($_SESSION['selected_outlet'] ?? 'gc');
+            $outlet          = $this->outletModel->findByIdentifier($outletIdent);
+            $outletNumericId = (int)$outlet['id_outlet'];
 
-            $orderItems = [];
-            $subtotal = 0;
+            $orderItems = $this->cartModel->getItems($userId);
 
-            // Prioritaskan mengambil semua item dari keranjang session
-            if (!empty($_SESSION['cart']) && is_array($_SESSION['cart'])) {
-                foreach ($_SESSION['cart'] as $c) {
-                    $qty = max(1, (int)($c['quantity'] ?? 1));
-                    $hrg = (int)($c['harga'] ?? 0);
-                    $subtotal += $hrg * $qty;
+            // Fallback untuk checkout langsung single item dari POST bila keranjang kosong
+            if (empty($orderItems)) {
+                $productId = filter_var($_POST['item_id'] ?? null, FILTER_VALIDATE_INT);
+                $quantity  = max(1, (int)($_POST['quantity'] ?? 1));
+                $product   = $productId ? $this->productModel->findById((int)$productId) : null;
+
+                if (!$product) {
+                    $catalog = $this->productModel->getCatalog($outletNumericId);
+                    $product = $catalog[0] ?? null;
+                }
+
+                if ($product) {
                     $orderItems[] = [
-                        'id' => $c['id'] ?? 0,
-                        'nama' => $c['nama'] ?? 'Item',
-                        'quantity' => $qty,
-                        'harga' => $hrg,
-                        'kustomisasi' => $c['kustomisasi'] ?? 'Reguler • Gula Normal'
+                        'id_produk'   => $product['id_produk'],
+                        'id_addon'    => null,
+                        'nama'        => $product['nama'],
+                        'quantity'    => $quantity,
+                        'harga'       => $product['harga'],
+                        'kustomisasi' => 'Reguler • Gula Normal • Tanpa topping'
                     ];
                 }
-            } else {
-                // Fallback untuk checkout single item langsung dari POST
-                $productId = filter_var($_POST['item_id'] ?? null, FILTER_VALIDATE_INT);
-                $quantity = filter_var($_POST['quantity'] ?? 1, FILTER_VALIDATE_INT);
-                if ($productId) {
-                    $productModel = $this->productModel ?? new Product();
-                    $products = $productModel->getCatalog();
-                    foreach ($products as $candidate) {
-                        if ($candidate['id'] === $productId) {
-                            $subtotal = (int)$candidate['harga'] * $quantity;
-                            $orderItems[] = [
-                                'id' => $candidate['id'],
-                                'nama' => $candidate['nama'],
-                                'quantity' => $quantity,
-                                'harga' => (int)$candidate['harga'],
-                                'kustomisasi' => 'Reguler, Gula Normal'
-                            ];
-                            break;
-                        }
-                    }
-                }
             }
 
-            if (empty($orderItems)) {
-                $orderItems[] = [
-                    'id' => 1,
-                    'nama' => 'Cafe Latte',
-                    'quantity' => 1,
-                    'harga' => 25000,
-                    'kustomisasi' => 'Reguler, Gula Normal'
-                ];
-                $subtotal = 25000;
-            }
-
-            $serviceFee = 2000;
-
-            // Inisialisasi model voucher dan hitung ulang diskon di server
-            $voucherModel = new Voucher();
             $voucherCode = $_SESSION['checkout_voucher'] ?? '';
-            $voucher = ($voucherCode !== '' && is_string($voucherCode))
-                ? $voucherModel->findActive($voucherCode)
+            $voucher     = ($voucherCode !== '' && is_string($voucherCode))
+                ? $this->voucherModel->findActive($voucherCode)
                 : null;
-            $discount = ($voucher !== null && $voucherModel->isEligible($voucher, $subtotal))
-                ? $voucherModel->calculateDiscount($voucher, $subtotal)
-                : 0;
-            $totalHarga = max(0, $subtotal + $serviceFee - $discount);
 
-            $newOrder = [
-                'id_pesanan' => 'FKS-' . date('ymd') . '-' . random_int(1000, 9999),
-                'outlet' => $outletName,
-                'status' => 'Sedang Dibuat',
-                'estimasi' => 'Barista sedang meracik pesananmu',
-                'pick_up_code' => 'A ' . random_int(100, 999),
-                'outlet_id' => $outletId,
-                'items' => $orderItems,
-                'item_id' => $orderItems[0]['id'],
-                'item_nama' => $orderItems[0]['nama'],
-                'kuantitas' => $orderItems[0]['quantity'],
-                'kustomisasi' => $orderItems[0]['kustomisasi'],
-                'subtotal' => $subtotal,
-                'biaya_layanan' => $serviceFee,
-                'diskon_voucher' => $discount,
-                'voucher' => $discount > 0 ? $voucher['kode'] : null,
-                'total_harga' => $totalHarga,
-                'pembayaran' => $payment,
-                'created_at' => date('Y-m-d H:i:s')
-            ];
+            $createdOrder = $this->orderModel->createOrder(
+                $userId,
+                $outletNumericId,
+                $orderItems,
+                $voucher,
+                $payment,
+                2000
+            );
 
-            $_SESSION['active_order'] = $newOrder;
+            $_SESSION['active_order'] = $createdOrder;
 
-            // Simpan ke daftar riwayat pesanan session (pesanan terbaru di paling atas)
-            if (!isset($_SESSION['order_history']) || !is_array($_SESSION['order_history'])) {
-                $_SESSION['order_history'] = [];
-            }
-            array_unshift($_SESSION['order_history'], $newOrder);
-
-            // Kosongkan keranjang setelah order dibuat
-            $_SESSION['cart'] = [];
             unset(
                 $_SESSION['checkout_voucher'],
                 $_SESSION['checkout_voucher_message'],
                 $_SESSION['checkout_voucher_message_type']
             );
 
-            header('Location: index.php?page=pelacakan', true, 303);
+            $redirectId = $createdOrder['id_pesanan'] ?? '';
+            header('Location: index.php?page=pelacakan&id=' . urlencode((string)$redirectId), true, 303);
             exit;
         }
 
-        // Jika membuka pelacakan dengan parameter ?id=..., cari di riwayat pesanan
-        $requestedId = $_GET['id'] ?? null;
-        $order = null;
-        if ($requestedId && !empty($_SESSION['order_history'])) {
-            foreach ($_SESSION['order_history'] as $hist) {
-                if (($hist['id_pesanan'] ?? '') === $requestedId) {
-                    $order = $hist;
-                    break;
-                }
-            }
-        }
+        // Mode GET: ambil berdasarkan ?id=... atau pesanan terbaru pengguna dari MySQL
+        $requestedId = trim((string)($_GET['id'] ?? ''));
+        $order       = $requestedId !== ''
+            ? $this->orderModel->findByCodeOrId($requestedId)
+            : $this->orderModel->getLatestOrderByUser($userId);
 
         if ($order === null) {
             $order = $_SESSION['active_order'] ?? [
-                'id_pesanan' => 'FKS-240517-0832',
-                'outlet' => 'ForKos Coffee GC',
-                'status' => 'Sedang Dibuat',
-                'estimasi' => 'Barista sedang meracik kopimu',
-                'pick_up_code' => 'A 127',
-                'outlet_id' => 'gc',
-                'items' => [
-                    [
-                        'id' => 1,
-                        'nama' => 'Caramel Macchiato',
-                        'quantity' => 1,
-                        'harga' => 28000,
-                        'kustomisasi' => 'Reguler • Gula Normal'
-                    ]
-                ],
-                'item_id' => 1,
-                'item_nama' => 'Caramel Macchiato',
-                'kuantitas' => 1,
-                'kustomisasi' => 'Reguler, Normal Ice, Less Sugar',
-                'subtotal' => 28000,
-                'biaya_layanan' => 2000,
-                'total_harga' => 30000
+                'id_pesanan'     => 'FKS-DEMO-001',
+                'outlet'         => 'ForKos Coffee GC',
+                'outlet_id'      => 'gc',
+                'status'         => 'Pesanan Diterima',
+                'estimasi'       => 'Belum ada pesanan aktif',
+                'pick_up_code'   => 'A 000',
+                'items'          => [],
+                'biaya_layanan'  => 0,
+                'diskon_voucher' => 0,
+                'total_harga'    => 0,
+                'created_at'     => date('Y-m-d H:i:s')
             ];
         }
 
-        $this->renderView('pelacakan', ['order' => $order]);
+        $this->renderView('pelacakan', [
+            'userName' => $_SESSION['user_name'] ?? 'Cikocut',
+            'order'    => $order
+        ]);
     }
 
     private function renderView(string $viewName, array $data = []): void {

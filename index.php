@@ -8,7 +8,6 @@
  * kemudian diteruskan ke Controller dan Action yang sesuai.
  */
 
-// Muat controller yang dibutuhkan
 require_once __DIR__ . '/app/controllers/HomeController.php';
 require_once __DIR__ . '/app/controllers/AuthController.php';
 require_once __DIR__ . '/app/controllers/KatalogController.php';
@@ -16,8 +15,8 @@ require_once __DIR__ . '/app/controllers/MenuController.php';
 require_once __DIR__ . '/app/controllers/OrderController.php';
 require_once __DIR__ . '/app/controllers/VoucherController.php';
 require_once __DIR__ . '/app/controllers/CheckoutController.php';
+require_once __DIR__ . '/app/controllers/KasirController.php';
 
-// Tangkap parameter rute halaman
 $page   = $_GET['page'] ?? 'home';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
@@ -89,8 +88,19 @@ switch ($page) {
         $controller->index();
         break;
 
+    case 'kasir':
+        $controller = new KasirController();
+        $action = $_POST['kasir_action'] ?? '';
+        if ($method === 'POST' && $action === 'update_status') {
+            $controller->updateStatus();
+        } elseif ($method === 'POST' && $action === 'verify_pickup') {
+            $controller->verifyPickup();
+        } else {
+            $controller->index();
+        }
+        break;
+
     default:
-        // Rute tidak dikenal, arahkan kembali ke home
         header('Location: index.php');
         exit;
 }
