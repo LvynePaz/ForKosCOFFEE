@@ -2,10 +2,11 @@
 /**
  * Controller OrderController
  * Arsitektur: MVC - Controller Layer
- * Dokumen SDD: Bab 1.4 & Bab 5.2.5 (UI-005 Halaman Detail Pelacakan Status Pesanan & Pick-up Code)
+ * Dokumen SDD: Bab 1.4 & Bab 5.2.5 (UI-005 Halaman Daftar & Detail Pelacakan Status Pesanan)
  */
 
 require_once dirname(__DIR__) . '/models/Product.php';
+require_once dirname(__DIR__) . '/models/Voucher.php';
 
 class OrderController {
     private ?Product $productModel;
@@ -15,12 +16,20 @@ class OrderController {
     }
 
     /**
-     * Menampilkan halaman pelacakan status pesanan aktif (UI-005)
+     * Menampilkan daftar riwayat pesanan yang sudah dibuat (Menu Pesanan)
      */
     public function index(): void {
-        $this->tracking();
+        if (session_status() === PHP_SESSION_NONE) {
+            session_start();
+        }
+
+        $orders = $_SESSION['order_history'] ?? [];
+        $this->renderView('pesanan', ['orders' => $orders]);
     }
 
+    /**
+     * Memproses pembayaran baru (POST) dan menampilkan halaman pelacakan QR (UI-005)
+     */
     public function tracking(): void {
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
@@ -33,7 +42,7 @@ class OrderController {
 
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $payment = $_POST['pembayaran'] ?? 'qris';
-            $outletId = $_POST['outlet'] ?? 'gc';
+            $outletId = $_POST['outlet'] ?? ($_SESSION['selected_outlet'] ?? 'gc');
             $outletName = $outlets[$outletId] ?? 'ForKos Coffee GC';
 
             $orderItems = [];
@@ -91,43 +100,78 @@ class OrderController {
             }
 
             $serviceFee = 2000;
-            $totalHarga = $subtotal + $serviceFee;
 
-            $activeOrder = [
-                'id_pesanan'    => 'FKS-' . date('ymd') . '-' . random_int(1000, 9999),
-                'outlet'        => $outletName,
-                'status'        => 'Sedang Dibuat',
-                'estimasi'      => 'Barista sedang meracik pesananmu',
-                'pick_up_code'  => 'A ' . random_int(100, 999),
-                'outlet_id'     => $outletId,
-                'items'         => $orderItems,
-                'item_id'       => $orderItems[0]['id'],
-                'item_nama'     => $orderItems[0]['nama'],
-                'kuantitas'     => $orderItems[0]['quantity'],
-                'kustomisasi'   => $orderItems[0]['kustomisasi'],
-                'subtotal'      => $subtotal,
-                'biaya_layanan' => $serviceFee,
-                'total_harga'   => $totalHarga,
-                'pembayaran'    => $payment
+            // Inisialisasi model voucher dan hitung ulang diskon di server
+            $voucherModel = new Voucher();
+            $voucherCode = $_SESSION['checkout_voucher'] ?? '';
+            $voucher = ($voucherCode !== '' && is_string($voucherCode))
+                ? $voucherModel->findActive($voucherCode)
+                : null;
+            $discount = ($voucher !== null && $voucherModel->isEligible($voucher, $subtotal))
+                ? $voucherModel->calculateDiscount($voucher, $subtotal)
+                : 0;
+            $totalHarga = max(0, $subtotal + $serviceFee - $discount);
+
+            $newOrder = [
+                'id_pesanan'     => 'FKS-' . date('ymd') . '-' . random_int(1000, 9999),
+                'outlet'         => $outletName,
+                'status'         => 'Sedang Dibuat',
+                'estimasi'       => 'Barista sedang meracik pesananmu',
+                'pick_up_code'   => 'A ' . random_int(100, 999),
+                'outlet_id'      => $outletId,
+                'items'          => $orderItems,
+                'item_id'        => $orderItems[0]['id'],
+                'item_nama'      => $orderItems[0]['nama'],
+                'kuantitas'      => $orderItems[0]['quantity'],
+                'kustomisasi'    => $orderItems[0]['kustomisasi'],
+                'subtotal'       => $subtotal,
+                'biaya_layanan'  => $serviceFee,
+                'diskon_voucher' => $discount,
+                'voucher'        => $discount > 0 ? $voucher['kode'] : null,
+                'total_harga'    => $totalHarga,
+                'pembayaran'     => $payment,
+                'created_at'     => date('Y-m-d H:i:s')
             ];
 
-            $_SESSION['active_order'] = $activeOrder;
+            $_SESSION['active_order'] = $newOrder;
 
-            // Simpan salinan ke file JSON sessions agar realtime dan tidak hilang saat bad network / refresh
+            // Simpan ke daftar riwayat pesanan session (pesanan terbaru di paling atas)
+            if (!isset($_SESSION['order_history']) || !is_array($_SESSION['order_history'])) {
+                $_SESSION['order_history'] = [];
+            }
+            array_unshift($_SESSION['order_history'], $newOrder);
+
+            // Cadangan persisten JSON agar tidak hilang saat refresh / bad network
             $sessionsDir = dirname(__DIR__, 2) . '/sessions';
             if (is_dir($sessionsDir) && is_writable($sessionsDir)) {
-                @file_put_contents($sessionsDir . '/active_order.json', json_encode($activeOrder));
+                @file_put_contents($sessionsDir . '/active_order.json', json_encode($newOrder));
             }
 
-            // Kosongkan keranjang setelah checkout sukses
+            // Kosongkan keranjang dan voucher setelah order dibuat
             $_SESSION['cart'] = [];
+            unset(
+                $_SESSION['checkout_voucher'],
+                $_SESSION['checkout_voucher_message'],
+                $_SESSION['checkout_voucher_message_type']
+            );
 
             header('Location: index.php?page=pelacakan', true, 303);
             exit;
         }
 
-        // Jika belum ada di session, coba pulihkan dari file persistent JSON
-        if (!isset($_SESSION['active_order'])) {
+        // Jika membuka pelacakan dengan parameter ?id=..., cari di riwayat pesanan
+        $requestedId = $_GET['id'] ?? null;
+        $order = null;
+        if ($requestedId && !empty($_SESSION['order_history'])) {
+            foreach ($_SESSION['order_history'] as $hist) {
+                if (($hist['id_pesanan'] ?? '') === $requestedId) {
+                    $order = $hist;
+                    break;
+                }
+            }
+        }
+
+        if ($order === null && !isset($_SESSION['active_order'])) {
             $jsonFile = dirname(__DIR__, 2) . '/sessions/active_order.json';
             if (file_exists($jsonFile)) {
                 $saved = json_decode((string)file_get_contents($jsonFile), true);
@@ -137,8 +181,11 @@ class OrderController {
             }
         }
 
-        // Jika masih belum ada pesanan aktif tapi keranjang ada isinya, buat pesanan dari keranjang
-        if (!isset($_SESSION['active_order'])) {
+        if ($order === null && isset($_SESSION['active_order'])) {
+            $order = $_SESSION['active_order'];
+        }
+
+        if ($order === null) {
             if (!empty($_SESSION['cart']) && is_array($_SESSION['cart'])) {
                 $orderItems = [];
                 $subtotal = 0;
@@ -168,7 +215,6 @@ class OrderController {
                     'pembayaran'    => 'qris'
                 ];
             } else {
-                // Fallback default jika user membuka langsung tanpa belanja
                 $productModel = $this->productModel ?? new Product();
                 $catalog = $productModel->getCatalog();
                 $first = !empty($catalog) ? $catalog[0] : ['id' => 1, 'nama' => 'Caramel Macchiato', 'harga' => 28000];
@@ -198,9 +244,9 @@ class OrderController {
                     'pembayaran'    => 'qris'
                 ];
             }
+            $order = $_SESSION['active_order'];
         }
 
-        $order = $_SESSION['active_order'];
         $this->renderView('pelacakan', ['order' => $order]);
     }
 

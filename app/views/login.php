@@ -35,7 +35,7 @@ $message = $message ?? "";
         .brand-logo-box-login {
             width: 60px;
             height: 60px;
-            background-color: var(--tomoro-orange, #fa5a00);
+            background-color: var(--ForKos-orange, #fa5a00);
             border-radius: 18px;
             display: flex;
             align-items: center;
@@ -59,7 +59,7 @@ $message = $message ?? "";
         }
 
         .brand-title-login span {
-            color: var(--tomoro-orange, #fa5a00);
+            color: var(--ForKos-orange, #fa5a00);
         }
 
         .brand-tagline-login {
@@ -80,7 +80,7 @@ $message = $message ?? "";
         }
 
         .input-group-phone-custom:focus-within {
-            border-color: var(--tomoro-orange, #fa5a00);
+            border-color: var(--ForKos-orange, #fa5a00);
             box-shadow: 0 0 0 3px rgba(250, 90, 0, 0.12);
         }
 
@@ -107,7 +107,7 @@ $message = $message ?? "";
         .btn-otp-action {
             width: 100%;
             height: 46px;
-            background-color: var(--tomoro-orange, #fa5a00);
+            background-color: var(--ForKos-orange, #fa5a00);
             color: #ffffff;
             border: none;
             border-radius: 14px;
@@ -119,7 +119,7 @@ $message = $message ?? "";
         }
 
         .btn-otp-action:hover {
-            background-color: var(--tomoro-orange-hover, #e04e00);
+            background-color: var(--ForKos-orange-hover, #e04e00);
             transform: translateY(-1px);
         }
 
@@ -144,7 +144,7 @@ $message = $message ?? "";
         }
 
         .otp-digit-box:focus {
-            border-color: var(--tomoro-orange, #fa5a00);
+            border-color: var(--ForKos-orange, #fa5a00);
             box-shadow: 0 0 0 3px rgba(250, 90, 0, 0.12);
         }
 

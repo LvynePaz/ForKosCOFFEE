@@ -1,7 +1,30 @@
 <?php
-$userName    = $_SESSION['user_name'] ?? 'Cikocut';
-$outletParam = $_GET['outlet'] ?? 'gc';
-$outletName  = ($outletParam === 'batu_ampar') ? 'ForKos Coffee Batu Ampar' : 'ForKos Coffee GC';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+$userName = $_SESSION['user_name'] ?? 'Cikocut';
+
+if (isset($_GET['outlet']) && in_array($_GET['outlet'], ['gc', 'batu_ampar'], true)) {
+    $_SESSION['selected_outlet'] = $_GET['outlet'];
+}
+
+$outletId   = $outletId ?? ($_SESSION['selected_outlet'] ?? 'gc');
+$outletName = ($outletId === 'batu_ampar') ? 'ForKos Coffee Batu Ampar' : 'ForKos Coffee GC';
+
+// Gunakan $cartCount & $cartTotal dari controller jika ada, atau hitung dari $_SESSION['cart']
+if (!isset($cartCount) || !isset($cartTotal)) {
+    $cartCount = 0;
+    $cartTotal = 0;
+    if (!empty($_SESSION['cart']) && is_array($_SESSION['cart'])) {
+        foreach ($_SESSION['cart'] as $c) {
+            $q = max(1, (int)($c['quantity'] ?? 1));
+            $h = (int)($c['harga'] ?? 0);
+            $cartCount += $q;
+            $cartTotal += ($q * $h);
+        }
+    }
+}
 
 // Ambil data dari controller ($menus atau $products) jika tersedia, atau gunakan daftar bawaan
 $rawItems = (!empty($menus) && is_array($menus)) ? $menus : ((!empty($products) && is_array($products)) ? $products : []);
@@ -190,6 +213,12 @@ $menuList = !empty($rawItems) ? $rawItems : [
             color: #ffffff;
             transform: scale(1.05);
         }
+
+        @media (max-width: 767.98px) {
+            .floating-cart-bar-container {
+                bottom: 64px !important;
+            }
+        }
     </style>
 </head>
 <body class="app-body">
@@ -221,7 +250,7 @@ $menuList = !empty($rawItems) ? $rawItems : [
     </nav>
 
     <!-- Konten Utama -->
-    <main class="container py-3 py-md-4">
+    <main class="container py-3 py-md-4" style="padding-bottom: 110px !important;">
 
         <!-- Header Terpusat -->
         <div class="katalog-header">
@@ -291,7 +320,7 @@ $menuList = !empty($rawItems) ? $rawItems : [
                             </div>
                         </div>
 
-                        <a href="index.php?page=katalog&amp;action=add&amp;id=<?= urlencode((string)$id) ?>&amp;outlet=<?= urlencode($outletId) ?>"
+                        <a href="index.php?page=katalog&amp;action=add&amp;id=<?= urlencode((string)$id) ?>&amp;outlet=<?= urlencode((string)$outletId) ?>"
                            class="btn-add-cart text-decoration-none"
                            title="Tambah <?= htmlspecialchars($nama) ?> ke Keranjang">
                             <i class="bi bi-plus-lg"></i>
@@ -303,23 +332,22 @@ $menuList = !empty($rawItems) ? $rawItems : [
 
         <!-- Floating Cart Bar (Kotak Panjang Keranjang Saat Ada Menu Dipilih) -->
         <?php if (!empty($cartCount) && $cartCount > 0): ?>
-            <div class="fixed-bottom p-3 d-flex justify-content-center" style="z-index: 1040;">
+            <div class="fixed-bottom p-3 d-flex justify-content-center floating-cart-bar-container" style="z-index: 1040;">
                 <div class="shadow-lg rounded-pill px-4 py-3 d-flex align-items-center justify-content-between" style="width: min(92%, 620px); background: #1f242d; color: #ffffff;">
                     <div class="d-flex align-items-center gap-3">
                         <div class="position-relative">
                             <i class="bi bi-bag-check-fill fs-3 text-orange"></i>
                             <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size: 0.65rem;">
-                                <?= $cartCount ?>
+                                <?= (int)$cartCount ?>
                             </span>
                         </div>
                         <div>
-                            <span class="d-block fw-bold text-white small"><?= $cartCount ?> Menu Dipilih</span>
-                            <span class="text-orange fw-bold" style="font-size: 0.95rem;">Rp<?= number_format($cartTotal, 0, ',', '.') ?></span>
+                            <span class="d-block fw-bold text-white small">Total Harga</span>
+                            <span class="text-orange fw-bold" style="font-size: 0.95rem;">Rp<?= number_format((float)$cartTotal, 0, ',', '.') ?></span>
                         </div>
                     </div>
-                    <a href="index.php?page=checkout&amp;outlet=<?= urlencode($outletId) ?>" class="btn rounded-pill px-4 py-2 fw-bold text-white d-flex align-items-center gap-2" style="background-color: var(--tomoro-orange, #fa5a00); border: 0;">
+                    <a href="index.php?page=checkout&amp;outlet=<?= urlencode((string)$outletId) ?>" class="btn rounded-pill px-4 py-2 fw-bold text-white d-flex align-items-center gap-2" style="background-color: var(--tomoro-orange, #fa5a00); border: 0;">
                         <span>Lihat Keranjang</span>
-                        <i class="bi bi-arrow-right"></i>
                     </a>
                 </div>
             </div>
