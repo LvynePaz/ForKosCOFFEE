@@ -44,11 +44,12 @@ class OrderController {
             session_start();
         }
 
-        $userId = $this->userModel->getActiveUserId();
-        $orders = $this->orderModel->getOrdersByUser($userId);
+        $orders = !empty($_SESSION['user_phone'])
+            ? $this->orderModel->getOrdersByUser($this->userModel->getActiveUserId())
+            : [];
 
         $this->renderView('pesanan', [
-            'userName' => $_SESSION['user_name'] ?? 'Cikocut',
+            'userName' => $_SESSION['user_name'] ?? 'Guest',
             'orders'   => $orders
         ]);
     }
@@ -61,9 +62,14 @@ class OrderController {
             session_start();
         }
 
-        $userId = $this->userModel->getActiveUserId();
-
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            if (empty($_SESSION['user_phone'])) {
+                $_SESSION['redirect_after_login'] = 'index.php?page=checkout';
+                $_SESSION['login_notice'] = 'Silakan login dengan nomor WhatsApp terlebih dahulu untuk memesan minuman.';
+                header('Location: index.php?page=login');
+                exit;
+            }
+            $userId          = $this->userModel->getActiveUserId();
             $payment         = (string)($_POST['pembayaran'] ?? 'qris');
             $outletIdent     = $_POST['outlet'] ?? ($_SESSION['selected_outlet'] ?? 'gc');
             $outlet          = $this->outletModel->findByIdentifier($outletIdent);
@@ -129,9 +135,14 @@ class OrderController {
 
         // Mode GET: ambil berdasarkan ?id=... atau pesanan terbaru pengguna dari MySQL
         $requestedId = trim((string)($_GET['id'] ?? ''));
-        $order       = $requestedId !== ''
-            ? $this->orderModel->findByCodeOrId($requestedId)
-            : $this->orderModel->getLatestOrderByUser($userId);
+        $isLoggedIn  = !empty($_SESSION['user_phone']);
+        $order       = null;
+        if ($isLoggedIn) {
+            $userId = $this->userModel->getActiveUserId();
+            $order  = $requestedId !== ''
+                ? $this->orderModel->findByCodeOrId($requestedId)
+                : $this->orderModel->getLatestOrderByUser($userId);
+        }
 
         if ($order === null) {
             $order = $_SESSION['active_order'] ?? [
@@ -150,7 +161,7 @@ class OrderController {
         }
 
         $this->renderView('pelacakan', [
-            'userName' => $_SESSION['user_name'] ?? 'Cikocut',
+            'userName' => $_SESSION['user_name'] ?? 'Guest',
             'order'    => $order
         ]);
     }

@@ -1,5 +1,5 @@
 <?php
-$userName = $_SESSION['user_name'] ?? 'Cikocut';
+$userName = $_SESSION['user_name'] ?? 'Guest';
 $outletId = $outletId ?? ($_SESSION['selected_outlet'] ?? 'gc');
 $outlet   = $outlet ?? ($outletId === 'batu_ampar' ? 'ForKos Coffee Batu Ampar' : 'ForKos Coffee GC');
 

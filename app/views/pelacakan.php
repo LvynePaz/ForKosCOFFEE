@@ -1,5 +1,5 @@
 <?php
-$userName = $_SESSION['user_name'] ?? 'Cikocut';
+$userName = $_SESSION['user_name'] ?? 'Guest';
 $order    = is_array($order ?? null) ? $order : ($_SESSION['active_order'] ?? []);
 
 $orderId    = $order['id_pesanan'] ?? 'FKS-261201-5584';

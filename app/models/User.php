@@ -167,14 +167,12 @@ class User {
         $first = $stmt->fetch();
 
         if ($first) {
-            $_SESSION['user_id']   = (int)$first['id_pengguna'];
-            $_SESSION['user_name'] = $first['nama'];
+            $_SESSION['user_id'] = (int)$first['id_pengguna'];
             return (int)$first['id_pengguna'];
         }
 
         $created = $this->findOrCreateByPhone('6281234567890');
-        $_SESSION['user_id']   = (int)$created['id_pengguna'];
-        $_SESSION['user_name'] = $created['nama'];
+        $_SESSION['user_id'] = (int)$created['id_pengguna'];
         return (int)$created['id_pengguna'];
     }
 
@@ -186,14 +184,14 @@ class User {
             session_start();
         }
 
-        if (empty($_SESSION['user_id'])) {
+        if (empty($_SESSION['user_phone'])) {
             return null;
         }
 
         return [
-            'id'    => (int)$_SESSION['user_id'],
-            'name'  => $_SESSION['user_name'] ?? 'Pelanggan',
-            'phone' => $_SESSION['user_phone'] ?? ''
+            'id'    => (int)($_SESSION['user_id'] ?? 1),
+            'name'  => $_SESSION['user_name'] ?? 'Guest',
+            'phone' => $_SESSION['user_phone']
         ];
     }
 }

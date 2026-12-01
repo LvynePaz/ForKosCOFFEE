@@ -12,7 +12,7 @@
  * @var array  $menuList
  * @var array  $addons
  */
-$userName   = $userName ?? ($_SESSION['user_name'] ?? 'Cikocut');
+$userName   = $userName ?? ($_SESSION['user_name'] ?? 'Guest');
 $outletId   = $outletId ?? 'gc';
 $outletName = $outletName ?? 'ForKos Coffee GC';
 $cartCount  = $cartCount ?? 0;

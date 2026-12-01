@@ -10,6 +10,7 @@
  */
 $title   = $title ?? 'Login - ForKos Coffee';
 $message = $message ?? '';
+$notice  = $notice ?? '';
 $otpSent = $otpSent ?? (!empty($_SESSION['otp_auth']['phone']) && time() <= (int)($_SESSION['otp_auth']['expires_at'] ?? 0));
 ?>
 <!DOCTYPE html>
@@ -215,6 +216,12 @@ $otpSent = $otpSent ?? (!empty($_SESSION['otp_auth']['phone']) && time() <= (int
                 <h1 class="brand-title-login">FORKOS<br><span>COFFEE</span></h1>
                 <p class="brand-tagline-login">Ngopi sambil sniff parfume!</p>
             </div>
+
+            <?php if (!empty($notice)): ?>
+                <div class="py-2 px-3 small text-center mb-3 rounded-3" style="background: #fff5ef; border: 1px solid #ffd8c2; color: #9a3412;">
+                    <i class="bi bi-whatsapp me-1"></i> <?= htmlspecialchars($notice) ?>
+                </div>
+            <?php endif; ?>
 
             <?php if (!empty($message)): ?>
                 <div class="alert alert-danger py-2 small text-center mb-3">
