@@ -1,25 +1,14 @@
 <?php
-$title = "Login - ForKos Coffee";
-$message = "";
-
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    $phone = trim($_POST["phone"] ?? "");
-    $otpArray = $_POST["otp"] ?? [];
-    $otp = implode("", $otpArray);
-
-    if (empty($phone)) {
-        $message = "Nomor telepon wajib diisi.";
-    } elseif (strlen($otp) < 6) {
-        $message = "Kode OTP harus 6 digit lengkap.";
-    } else {
-        // Simpan sesi autentikasi pengguna
-        $_SESSION['user_phone'] = $phone;
-        $_SESSION['user_name']  = "Cikocut";
-        $_SESSION['user_id']    = 1;
-        header("Location: index.php?page=home");
-        exit;
-    }
-}
+/**
+ * View: Halaman Login & Verifikasi OTP (UI-001)
+ * Arsitektur: MVC - View Layer (Presentation Only)
+ * Dokumen SDD: Bab 5.2.1 (UI-001)
+ *
+ * @var string $title
+ * @var string $message
+ */
+$title   = $title ?? 'Login - ForKos Coffee';
+$message = $message ?? '';
 ?>
 <!DOCTYPE html>
 <html lang="id">

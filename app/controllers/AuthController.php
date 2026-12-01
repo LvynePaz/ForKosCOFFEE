@@ -21,11 +21,6 @@ class AuthController {
      * Menampilkan formulir login (UI-001)
      */
     public function showLoginForm(string $message = ""): void {
-        if (isset($_SESSION['user_phone'])) {
-            header("Location: index.php");
-            exit;
-        }
-
         $this->renderView('login', [
             'title'   => 'Login - ForKos Coffee',
             'message' => $message
@@ -33,30 +28,35 @@ class AuthController {
     }
 
     /**
-     * Memproses verifikasi login dan OTP
+     * Memproses verifikasi login dan OTP terhadap tabel `pengguna`
      */
     public function login(): void {
-        $phone = trim($_POST["phone"] ?? "");
+        $phone    = trim($_POST["phone"] ?? "");
         $otpArray = $_POST["otp"] ?? [];
-        $otp = is_array($otpArray) ? implode("", $otpArray) : (string)$otpArray;
+        $otp      = is_array($otpArray) ? implode("", $otpArray) : (string)$otpArray;
+        $cleanOtp = preg_replace('/\D+/', '', $otp) ?? '';
 
-        if (empty($phone)) {
+        if ($phone === '') {
             $this->showLoginForm("Nomor telepon wajib diisi.");
             return;
         }
 
-        if (strlen($otp) < 4) {
-            $this->showLoginForm("Kode OTP minimal 4 digit.");
+        if (strlen($cleanOtp) < 4) {
+            $this->showLoginForm("Kode OTP harus diisi minimal 4 digit.");
             return;
         }
 
-        $isVerified = $this->userModel->verifyPhoneAndOtp($phone, $otp);
+        try {
+            $isVerified = $this->userModel->verifyPhoneAndOtp($phone, $cleanOtp);
 
-        if ($isVerified) {
-            header("Location: index.php");
-            exit;
-        } else {
-            $this->showLoginForm("Kode verifikasi OTP salah atau kedaluwarsa.");
+            if ($isVerified) {
+                header("Location: index.php?page=home");
+                exit;
+            }
+
+            $this->showLoginForm("Nomor telepon atau kode OTP tidak valid.");
+        } catch (Throwable $e) {
+            $this->showLoginForm("Gagal memproses login: " . $e->getMessage());
         }
     }
 
