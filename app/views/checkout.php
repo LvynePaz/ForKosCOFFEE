@@ -1,8 +1,33 @@
 <?php
 $userName = $_SESSION['user_name'] ?? 'Cikocut';
-$item = $item ?? ['id' => 1, 'nama' => 'Caramel Macchiato', 'harga' => 28000];
-$outlet = $outlet ?? 'ForKos Coffee GC';
-$outletId = $outletId ?? 'gc';
+$outletId = $outletId ?? ($_SESSION['selected_outlet'] ?? 'gc');
+$outlet   = $outlet ?? ($outletId === 'batu_ampar' ? 'ForKos Coffee Batu Ampar' : 'ForKos Coffee GC');
+
+$defaultItem = ['id' => 1, 'nama' => 'Caramel Macchiato', 'harga' => 28000];
+$item        = is_array($item ?? null) ? array_merge($defaultItem, $item) : $defaultItem;
+$itemId      = (int)($item['id'] ?? 1);
+$itemNama    = (string)($item['nama'] ?? 'Caramel Macchiato');
+$itemHarga   = (int)($item['harga'] ?? 28000);
+
+$cart               = is_array($cart ?? null) ? $cart : ($_SESSION['cart'] ?? []);
+$selectedVoucher    = $selectedVoucher ?? null;
+$discount           = (int)($discount ?? 0);
+$voucherMessage     = (string)($voucherMessage ?? '');
+$voucherMessageType = (string)($voucherMessageType ?? 'info');
+
+if (!empty($cart)) {
+    $calcSubtotal = 0;
+    foreach ($cart as $c) {
+        $calcSubtotal += ((int)($c['harga'] ?? 0)) * max(1, (int)($c['quantity'] ?? 1));
+    }
+    $subtotal   = (isset($subtotal) && (int)$subtotal > 0) ? (int)$subtotal : $calcSubtotal;
+    $serviceFee = (isset($serviceFee) && (int)$serviceFee > 0) ? (int)$serviceFee : 2000;
+    $total      = (isset($total) && (int)$total > 0) ? (int)$total : max(0, $subtotal + $serviceFee - $discount);
+} else {
+    $subtotal   = (isset($subtotal) && (int)$subtotal > 0) ? (int)$subtotal : $itemHarga;
+    $serviceFee = (isset($serviceFee) && (int)$serviceFee > 0) ? (int)$serviceFee : 2000;
+    $total      = (isset($total) && (int)$total > 0) ? (int)$total : max(0, $subtotal + $serviceFee - $discount);
+}
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -218,9 +243,12 @@ $outletId = $outletId ?? 'gc';
             accent-color: var(--ForKos-orange);
         }
         .payment-summary {
-            margin-top: 22px;
-            padding-top: 1px;
+            margin-top: 20px;
+            padding-top: 2px;
             border-top: 1px solid #e9e9e9;
+        }
+        .payment-summary .checkout-section-title {
+            margin-top: 18px;
         }
         .summary-row {
             display: flex;
@@ -241,13 +269,13 @@ $outletId = $outletId ?? 'gc';
             font-size: 1.2rem;
         }
         .checkout-action {
-            margin-top: auto;
-            padding-top: 24px;
+            margin-top: 18px;
+            padding-top: 4px;
         }
         .pay-button {
             display: flex;
             width: 100%;
-            min-height: 68px;
+            min-height: 64px;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
@@ -277,16 +305,13 @@ $outletId = $outletId ?? 'gc';
                 display: grid;
                 grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
                 column-gap: clamp(24px, 4vw, 56px);
-                align-content: start;
+                align-items: start;
             }
             .checkout-badge,
             .checkout-heading,
             .pickup-card { grid-column: 1 / -1; }
-            .checkout-order { grid-column: 1; grid-row: 4; }
-            .checkout-voucher { grid-column: 1; grid-row: 5; align-self: start; }
-            .checkout-payment { grid-column: 2; grid-row: 4; }
-            .payment-summary { grid-column: 2; grid-row: 5; }
-            .checkout-action { grid-column: 2; grid-row: 6; }
+            .checkout-col-left { grid-column: 1; }
+            .checkout-col-right { grid-column: 2; }
         }
     </style>
 </head>
@@ -337,141 +362,154 @@ $outletId = $outletId ?? 'gc';
             <h1 class="checkout-title">Keranjang &amp; Checkout</h1>
         </header>
 
-    <section class="pickup-card" aria-label="Outlet pengambilan">
-        <i class="bi bi-geo-alt"></i>
-        <div>
-            <span class="pickup-label">Ambil di</span>
-            <span class="pickup-name"><?= htmlspecialchars($outlet) ?></span>
-        </div>
-    </section>
-
-    <section class="checkout-order" aria-labelledby="order-heading">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-            <h2 class="checkout-section-title mb-0" id="order-heading">Pesanan kamu</h2>
-            <a href="index.php?page=katalog&amp;outlet=<?= urlencode($outletId) ?>" class="text-orange text-decoration-none small fw-bold">
-                <i class="bi bi-plus-circle me-1"></i>Tambah Menu Lain
-            </a>
-        </div>
-
-        <?php if (!empty($cart)): ?>
-            <?php foreach ($cart as $cItem): ?>
-                <div class="order-card mb-2">
-                    <div class="order-image" aria-hidden="true">
-                        <i class="bi bi-cup-hot-fill"></i>
-                    </div>
-                    <div class="order-info">
-                        <h3 class="order-name"><?= htmlspecialchars($cItem['nama']) ?></h3>
-                        <p class="order-customization"><?= htmlspecialchars($cItem['kustomisasi'] ?? 'Reguler • Gula Normal') ?><br><span class="fw-bold text-orange">Rp<?= number_format((int)$cItem['harga'], 0, ',', '.') ?></span></p>
-                        <a class="edit-item text-orange small text-decoration-none" href="index.php?page=katalog&amp;outlet=<?= urlencode($outletId) ?>">Ubah Item</a>
-                    </div>
-                    <div class="quantity-control" aria-label="Jumlah item">
-                        <a href="index.php?page=checkout&amp;action=dec&amp;item_id=<?= (int)$cItem['id'] ?>&amp;outlet=<?= urlencode($outletId) ?>" class="quantity-button text-decoration-none">&minus;</a>
-                        <span><?= (int)$cItem['quantity'] ?></span>
-                        <a href="index.php?page=checkout&amp;action=inc&amp;item_id=<?= (int)$cItem['id'] ?>&amp;outlet=<?= urlencode($outletId) ?>" class="quantity-button text-decoration-none">&plus;</a>
-                    </div>
-                </div>
-            <?php endforeach; ?>
-        <?php else: ?>
-            <div class="order-card">
-                <div class="order-image" aria-hidden="true">
-                    <i class="bi bi-cup-hot-fill"></i>
-                </div>
-                <div class="order-info">
-                    <h3 class="order-name"><?= htmlspecialchars($item['nama']) ?></h3>
-                    <p class="order-customization">Reguler &bull; Gula Normal<br>Tanpa topping</p>
-                    <a class="edit-item" href="index.php?page=katalog&amp;outlet=<?= urlencode($outletId) ?>">Ubah Item</a>
-                </div>
-                <div class="quantity-control" aria-label="Jumlah item">
-                    <button class="quantity-button" type="button" id="kurangi" aria-label="Kurangi jumlah">&minus;</button>
-                    <span id="jumlah">1</span>
-                    <button class="quantity-button" type="button" id="tambah" aria-label="Tambah jumlah">&plus;</button>
-                </div>
+        <section class="pickup-card" aria-label="Outlet pengambilan">
+            <i class="bi bi-geo-alt"></i>
+            <div>
+                <span class="pickup-label">Ambil di</span>
+                <span class="pickup-name"><?= htmlspecialchars($outlet) ?></span>
             </div>
-        <?php endif; ?>
-    </section>
+        </section>
 
-    <div class="checkout-voucher">
-        <a class="voucher-card" href="index.php?page=voucher&amp;outlet=<?= urlencode($outletId) ?>">
-            <span>
-                <span class="voucher-title"><?= $selectedVoucher !== null ? 'Voucher digunakan' : 'Pakai Voucher' ?></span>
-                <span class="voucher-hint">
-                    <?php if ($selectedVoucher !== null): ?>
-                        <?= htmlspecialchars($selectedVoucher['kode']) ?>
-                        <?php if ($discount > 0): ?>
-                            &bull; Potongan Rp<?= number_format($discount, 0, ',', '.') ?>
-                        <?php endif; ?>
-                    <?php else: ?>
-                        Pilih voucher dari halaman Voucher
-                    <?php endif; ?>
-                </span>
-            </span>
-            <i class="bi bi-chevron-right"></i>
-        </a>
-        <?php if ($selectedVoucher !== null): ?>
-            <a class="voucher-remove" href="index.php?page=checkout&amp;outlet=<?= urlencode($outletId) ?>&amp;remove_voucher=1">Hapus voucher</a>
-        <?php endif; ?>
-        <?php if (!empty($voucherMessage)): ?>
-            <div class="alert alert-<?= htmlspecialchars($voucherMessageType) ?> py-2 mt-2 mb-0" role="status">
-                <?= htmlspecialchars($voucherMessage) ?>
+        <!-- Kolom Kiri: Daftar Pesanan & Voucher -->
+        <div class="checkout-col-left">
+            <section class="checkout-order" aria-labelledby="order-heading">
+                <div class="d-flex justify-content-between align-items-center mt-4 mb-3">
+                    <h2 class="checkout-section-title m-0" id="order-heading">Pesanan kamu</h2>
+                    <a href="index.php?page=katalog&amp;outlet=<?= urlencode($outletId) ?>" class="text-orange text-decoration-none small fw-bold">
+                        <i class="bi bi-plus-circle me-1"></i>Tambah Menu Lain
+                    </a>
+                </div>
+
+                <?php if (!empty($cart)): ?>
+                    <?php foreach ($cart as $cItem): ?>
+                        <?php
+                            $cId    = (int)($cItem['id'] ?? 0);
+                            $cNama  = (string)($cItem['nama'] ?? 'Menu Kopi');
+                            $cHarga = (int)($cItem['harga'] ?? 0);
+                            $cQty   = max(1, (int)($cItem['quantity'] ?? 1));
+                            $cKust  = (string)($cItem['kustomisasi'] ?? 'Reguler • Gula Normal');
+                        ?>
+                        <div class="order-card mb-2">
+                            <div class="order-image" aria-hidden="true">
+                                <i class="bi bi-cup-hot-fill"></i>
+                            </div>
+                            <div class="order-info">
+                                <h3 class="order-name"><?= htmlspecialchars($cNama) ?></h3>
+                                <p class="order-customization"><?= htmlspecialchars($cKust) ?><br><span class="fw-bold text-orange">Rp<?= number_format($cHarga, 0, ',', '.') ?></span></p>
+                                <a class="edit-item text-orange small text-decoration-none" href="index.php?page=katalog&amp;outlet=<?= urlencode($outletId) ?>">Ubah Item</a>
+                            </div>
+                            <div class="quantity-control" aria-label="Jumlah item">
+                                <a href="index.php?page=checkout&amp;action=dec&amp;item_id=<?= $cId ?>&amp;outlet=<?= urlencode($outletId) ?>" class="quantity-button text-decoration-none">&minus;</a>
+                                <span><?= $cQty ?></span>
+                                <a href="index.php?page=checkout&amp;action=inc&amp;item_id=<?= $cId ?>&amp;outlet=<?= urlencode($outletId) ?>" class="quantity-button text-decoration-none">&plus;</a>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <div class="order-card">
+                        <div class="order-image" aria-hidden="true">
+                            <i class="bi bi-cup-hot-fill"></i>
+                        </div>
+                        <div class="order-info">
+                            <h3 class="order-name"><?= htmlspecialchars($itemNama) ?></h3>
+                            <p class="order-customization">Reguler &bull; Gula Normal<br>Tanpa topping</p>
+                            <a class="edit-item" href="index.php?page=katalog&amp;outlet=<?= urlencode($outletId) ?>">Ubah Item</a>
+                        </div>
+                        <div class="quantity-control" aria-label="Jumlah item">
+                            <button class="quantity-button" type="button" id="kurangi" aria-label="Kurangi jumlah">&minus;</button>
+                            <span id="jumlah">1</span>
+                            <button class="quantity-button" type="button" id="tambah" aria-label="Tambah jumlah">&plus;</button>
+                        </div>
+                    </div>
+                <?php endif; ?>
+            </section>
+
+            <div class="checkout-voucher">
+                <a class="voucher-card" href="index.php?page=voucher&amp;outlet=<?= urlencode($outletId) ?>">
+                    <span>
+                        <span class="voucher-title"><?= $selectedVoucher !== null ? 'Voucher digunakan' : 'Pakai Voucher' ?></span>
+                        <span class="voucher-hint">
+                            <?php if ($selectedVoucher !== null): ?>
+                                <?= htmlspecialchars($selectedVoucher['kode'] ?? '') ?>
+                                <?php if ($discount > 0): ?>
+                                    &bull; Potongan Rp<?= number_format($discount, 0, ',', '.') ?>
+                                <?php endif; ?>
+                            <?php else: ?>
+                                Pilih voucher dari halaman Voucher
+                            <?php endif; ?>
+                        </span>
+                    </span>
+                    <i class="bi bi-chevron-right"></i>
+                </a>
+                <?php if ($selectedVoucher !== null): ?>
+                    <a class="voucher-remove" href="index.php?page=checkout&amp;outlet=<?= urlencode($outletId) ?>&amp;remove_voucher=1">Hapus voucher</a>
+                <?php endif; ?>
+                <?php if ($voucherMessage !== ''): ?>
+                    <div class="alert alert-<?= htmlspecialchars($voucherMessageType) ?> py-2 mt-2 mb-0" role="status">
+                        <?= htmlspecialchars($voucherMessage) ?>
+                    </div>
+                <?php endif; ?>
             </div>
-        <?php endif; ?>
-    </div>
+        </div>
 
-    <section class="checkout-payment" aria-labelledby="payment-heading">
-        <h2 class="checkout-section-title" id="payment-heading">Metode pembayaran</h2>
-        <div class="payment-options">
-            <label class="payment-option">
-                <i class="bi bi-wallet2"></i>
-                <span>E-Wallet</span>
-                <input type="radio" name="pembayaran" value="ewallet" form="checkoutForm" aria-label="E-Wallet">
-            </label>
-            <label class="payment-option selected">
-                <i class="bi bi-wallet2"></i>
-                <span>QRIS</span>
-                <input type="radio" name="pembayaran" value="qris" form="checkoutForm" checked aria-label="QRIS">
-            </label>
-            <label class="payment-option">
-                <i class="bi bi-wallet2"></i>
-                <span>Transfer</span>
-                <input type="radio" name="pembayaran" value="transfer" form="checkoutForm" aria-label="Transfer">
-            </label>
-        </div>
-    </section>
+        <!-- Kolom Kanan: Metode Pembayaran, Ringkasan Pembayaran, & Tombol Bayar -->
+        <div class="checkout-col-right">
+            <section class="checkout-payment" aria-labelledby="payment-heading">
+                <h2 class="checkout-section-title" id="payment-heading">Metode pembayaran</h2>
+                <div class="payment-options">
+                    <label class="payment-option">
+                        <i class="bi bi-wallet2"></i>
+                        <span>E-Wallet</span>
+                        <input type="radio" name="pembayaran" value="ewallet" form="checkoutForm" aria-label="E-Wallet">
+                    </label>
+                    <label class="payment-option selected">
+                        <i class="bi bi-wallet2"></i>
+                        <span>QRIS</span>
+                        <input type="radio" name="pembayaran" value="qris" form="checkoutForm" checked aria-label="QRIS">
+                    </label>
+                    <label class="payment-option">
+                        <i class="bi bi-wallet2"></i>
+                        <span>Transfer</span>
+                        <input type="radio" name="pembayaran" value="transfer" form="checkoutForm" aria-label="Transfer">
+                    </label>
+                </div>
+            </section>
 
-    <section class="payment-summary" aria-labelledby="summary-heading">
-        <h2 class="checkout-section-title" id="summary-heading">Ringkasan pembayaran</h2>
-        <div class="summary-row">
-            <span>Subtotal</span>
-            <strong id="subtotal">Rp<?= number_format($subtotal ?? (int)$item['harga'], 0, ',', '.') ?></strong>
-        </div>
-        <div class="summary-row">
-            <span>Biaya layanan</span>
-            <strong>Rp<?= number_format($serviceFee ?? 2000, 0, ',', '.') ?></strong>
-        </div>
-        <?php if ($discount > 0 && $selectedVoucher !== null): ?>
-            <div class="summary-row">
-                <span>Voucher (<?= htmlspecialchars($selectedVoucher['kode']) ?>)</span>
-                <strong class="text-success">-Rp<?= number_format($discount, 0, ',', '.') ?></strong>
+            <section class="payment-summary" aria-labelledby="summary-heading">
+                <h2 class="checkout-section-title" id="summary-heading">Ringkasan pembayaran</h2>
+                <div class="summary-row">
+                    <span>Subtotal</span>
+                    <strong id="subtotal">Rp<?= number_format($subtotal, 0, ',', '.') ?></strong>
+                </div>
+                <div class="summary-row">
+                    <span>Biaya layanan</span>
+                    <strong>Rp<?= number_format($serviceFee, 0, ',', '.') ?></strong>
+                </div>
+                <?php if ($discount > 0 && $selectedVoucher !== null): ?>
+                    <div class="summary-row">
+                        <span>Voucher (<?= htmlspecialchars($selectedVoucher['kode'] ?? '') ?>)</span>
+                        <strong class="text-success">-Rp<?= number_format($discount, 0, ',', '.') ?></strong>
+                    </div>
+                <?php endif; ?>
+                <div class="summary-row summary-total">
+                    <span>Total</span>
+                    <strong id="total">Rp<?= number_format($total, 0, ',', '.') ?></strong>
+                </div>
+            </section>
+
+            <div class="checkout-action">
+                <form id="checkoutForm" action="index.php?page=pelacakan" method="post">
+                    <input type="hidden" name="item_id" value="<?= $itemId ?>">
+                    <input type="hidden" name="quantity" id="quantityInput" value="1">
+                    <input type="hidden" name="outlet" value="<?= htmlspecialchars($outletId, ENT_QUOTES, 'UTF-8') ?>">
+                </form>
+                <button class="pay-button" type="submit" form="checkoutForm">
+                    <span>Bayar Sekarang</span>
+                    <span id="totalTombol">Rp<?= number_format($total, 0, ',', '.') ?></span>
+                </button>
             </div>
-        <?php endif; ?>
-        <div class="summary-row summary-total">
-            <span>Total</span>
-            <strong id="total">Rp<?= number_format($total ?? ((int)$item['harga'] + 2000), 0, ',', '.') ?></strong>
         </div>
     </section>
-
-    <div class="checkout-action">
-        <form id="checkoutForm" action="index.php?page=pelacakan" method="post">
-            <input type="hidden" name="item_id" value="<?= (int)$item['id'] ?>">
-            <input type="hidden" name="quantity" id="quantityInput" value="1">
-            <input type="hidden" name="outlet" value="<?= htmlspecialchars($outletId, ENT_QUOTES, 'UTF-8') ?>">
-        </form>
-        <button class="pay-button" type="submit" form="checkoutForm">
-            <span>Bayar Sekarang</span>
-            <span id="totalTombol">Rp<?= number_format($total ?? ((int)$item['harga'] + 2000), 0, ',', '.') ?></span>
-        </button>
-    </div>
-</section>
 </main>
 <div class="mobile-bottom-nav d-md-none">
     <a href="index.php?page=home" class="nav-bottom-item text-decoration-none">
@@ -485,7 +523,7 @@ $outletId = $outletId ?? 'gc';
 </div>
 <script>
     (() => {
-        const hargaItem = <?= (int)$item['harga'] ?>;
+        const hargaItem = <?= $itemHarga ?>;
         const biayaLayanan = 2000;
         let jumlah = 1;
         const formatRupiah = nilai => 'Rp' + nilai.toLocaleString('id-ID');
@@ -494,8 +532,11 @@ $outletId = $outletId ?? 'gc';
         const totalEl = document.getElementById('total');
         const totalTombolEl = document.getElementById('totalTombol');
         const quantityInput = document.getElementById('quantityInput');
+        const kurangiBtn = document.getElementById('kurangi');
+        const tambahBtn = document.getElementById('tambah');
 
         function perbaruiRingkasan() {
+            if (!jumlahEl) return;
             jumlahEl.textContent = jumlah;
             quantityInput.value = jumlah;
             subtotalEl.textContent = formatRupiah(hargaItem * jumlah);
@@ -504,14 +545,17 @@ $outletId = $outletId ?? 'gc';
             totalTombolEl.textContent = total;
         }
 
-        document.getElementById('kurangi').addEventListener('click', () => {
-            jumlah = Math.max(1, jumlah - 1);
-            perbaruiRingkasan();
-        });
-        document.getElementById('tambah').addEventListener('click', () => {
-            jumlah += 1;
-            perbaruiRingkasan();
-        });
+        if (kurangiBtn && tambahBtn) {
+            kurangiBtn.addEventListener('click', () => {
+                jumlah = Math.max(1, jumlah - 1);
+                perbaruiRingkasan();
+            });
+            tambahBtn.addEventListener('click', () => {
+                jumlah += 1;
+                perbaruiRingkasan();
+            });
+        }
+
         document.querySelectorAll('input[name="pembayaran"]').forEach(input => {
             input.addEventListener('change', () => {
                 document.querySelectorAll('.payment-option').forEach(option => {

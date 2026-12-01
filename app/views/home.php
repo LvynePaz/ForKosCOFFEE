@@ -1,5 +1,14 @@
 <?php
-$userName =$_SESSION['user_name'] ?? 'Cikocut';
+$userName = $_SESSION['user_name'] ?? 'Cikocut';
+
+if (isset($_GET['clear_orders'])) {
+    unset($_SESSION['order_history'], $_SESSION['active_order']);
+}
+
+if (isset($_GET['outlet']) && in_array($_GET['outlet'], ['gc', 'batu_ampar'], true)) {
+    $_SESSION['selected_outlet'] = $_GET['outlet'];
+}
+$selectedOutlet = $_SESSION['selected_outlet'] ?? 'gc';
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -69,7 +78,7 @@ $userName =$_SESSION['user_name'] ?? 'Cikocut';
             <!-- Kolom Kiri: Menu Utama -> Promo Istimewa -->
             <div class="col-12 col-lg-7">
                 
-                <!-- 1. Menu Utama (Tanpa Favorit) -->
+                <!-- 1. Menu Utama -->
                 <div class="mb-3 mb-md-4">
                     <p class="section-sub-title">MENU UTAMA</p>
                     <div class="row g-2 g-md-3 text-center">
@@ -118,7 +127,6 @@ $userName =$_SESSION['user_name'] ?? 'Cikocut';
                 <div class="mb-4">
                     <div class="d-flex justify-content-between align-items-center mb-2">
                         <span class="fw-bold text-dark" style="font-size: 0.9rem;">Pilih Outlet Terdekat</span>
-                        <a href="index.php?page=katalog" class="text-orange small text-decoration-none" style="font-size: 0.75rem;">Lihat Semua (8 Gerai)</a>
                     </div>
                     
                     <!-- Outlet 1: ForKos Coffee GC -->
@@ -134,7 +142,11 @@ $userName =$_SESSION['user_name'] ?? 'Cikocut';
                                     <span class="d-block text-muted small mt-1"><strong>0.4 km</strong> &bull; Buka 24 JAM &bull; Est. 8-12 menit</span>
                                 </div>
                             </div>
-                            <span class="badge-status-pilih">Dipilih</span>
+                            <?php if ($selectedOutlet === 'gc'): ?>
+                                <span class="badge-status-pilih">Dipilih</span>
+                            <?php else: ?>
+                                <span class="badge-status-outlet">Outlet Aktif</span>
+                            <?php endif; ?>
                         </div>
                     </a>
 
@@ -151,7 +163,11 @@ $userName =$_SESSION['user_name'] ?? 'Cikocut';
                                     <span class="d-block text-muted small mt-1"><strong>0.8 km</strong> &bull; Buka 24 JAM &bull; Est. 10-15 menit</span>
                                 </div>
                             </div>
-                            <span class="badge-status-outlet">Outlet Aktif</span>
+                            <?php if ($selectedOutlet === 'batu_ampar'): ?>
+                                <span class="badge-status-pilih">Dipilih</span>
+                            <?php else: ?>
+                                <span class="badge-status-outlet">Outlet Aktif</span>
+                            <?php endif; ?>
                         </div>
                     </a>
                 </div>
