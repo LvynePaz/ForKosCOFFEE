@@ -147,24 +147,15 @@ $voucherList = (!empty($vouchers) && is_array($vouchers)) ? $vouchers : [
                 <span class="badge-ui">PROMO</span>
             </div>
             
-            <!-- Menu Navigasi Desktop -->
-            <div class="d-none d-md-flex align-items-center gap-3">
-                <div class="forkos-nav-links">
+            <!-- Menu Navigasi & Profil Akun -->
+            <div class="d-flex align-items-center gap-3">
+                <div class="forkos-nav-links d-none d-md-flex">
                     <a href="index.php?page=home" class="forkos-nav-link">Home</a>
                     <a href="index.php?page=katalog" class="forkos-nav-link">Katalog Menu</a>
                     <a href="index.php?page=voucher" class="forkos-nav-link active">Voucher</a>
                     <a href="index.php?page=pesanan" class="forkos-nav-link">Pesanan</a>
                 </div>
-                <a href="index.php?page=login" class="btn btn-outline-tomoro btn-sm px-3 rounded-pill ms-2">
-                    <i class="bi bi-person-circle me-1"></i> <?= htmlspecialchars($userName) ?>
-                </a>
-            </div>
-
-            <!-- Tampilan Kanan Mobile -->
-            <div class="d-flex d-md-none align-items-center">
-                <a href="index.php?page=login" class="btn btn-sm btn-light rounded-circle p-1">
-                    <i class="bi bi-person-fill text-dark fs-5"></i>
-                </a>
+                <?php require __DIR__ . '/partials/profile_menu.php'; ?>
             </div>
         </div>
     </nav>

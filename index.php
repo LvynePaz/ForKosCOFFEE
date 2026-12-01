@@ -8,6 +8,18 @@
  * kemudian diteruskan ke Controller dan Action yang sesuai.
  */
 
+$customSessionDir = __DIR__ . '/sessions';
+if (!is_dir($customSessionDir)) {
+    @mkdir($customSessionDir, 0777, true);
+}
+if (is_dir($customSessionDir)) {
+    @session_save_path($customSessionDir);
+}
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
 // Muat controller yang dibutuhkan
 require_once __DIR__ . '/app/controllers/HomeController.php';
 require_once __DIR__ . '/app/controllers/AuthController.php';
@@ -62,6 +74,11 @@ switch ($page) {
         } else {
             $controller->showLoginForm();
         }
+        break;
+
+    case 'send-otp':
+        $controller = new AuthController();
+        $controller->sendOtp();
         break;
 
     case 'logout':

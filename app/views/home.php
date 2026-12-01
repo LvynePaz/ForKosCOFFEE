@@ -27,24 +27,15 @@ $userName =$_SESSION['user_name'] ?? 'Cikocut';
                 <span class="badge-ui">UI-002</span>
             </div>
             
-            <!-- Menu Navigasi Desktop -->
-            <div class="d-none d-md-flex align-items-center gap-3">
-                <div class="forkos-nav-links">
+            <!-- Menu Navigasi & Profil Akun -->
+            <div class="d-flex align-items-center gap-3">
+                <div class="forkos-nav-links d-none d-md-flex">
                     <a href="index.php?page=home" class="forkos-nav-link active">Home</a>
                     <a href="index.php?page=katalog" class="forkos-nav-link">Katalog Menu</a>
                     <a href="index.php?page=voucher" class="forkos-nav-link">Voucher</a>
                     <a href="index.php?page=pesanan" class="forkos-nav-link">Pesanan</a>
                 </div>
-                <a href="index.php?page=login" class="btn btn-outline-tomoro btn-sm px-3 rounded-pill ms-2">
-                    <i class="bi bi-person-circle me-1"></i> <?= htmlspecialchars($userName) ?>
-                </a>
-            </div>
-
-            <!-- Tampilan Kanan Mobile -->
-            <div class="d-flex d-md-none align-items-center">
-                <a href="index.php?page=login" class="btn btn-sm btn-light rounded-circle p-1">
-                    <i class="bi bi-person-fill text-dark fs-5"></i>
-                </a>
+                <?php require __DIR__ . '/partials/profile_menu.php'; ?>
             </div>
         </div>
     </nav>
@@ -58,7 +49,7 @@ $userName =$_SESSION['user_name'] ?? 'Cikocut';
                 <p class="text-muted mb-0 small">Selamat datang kembali!</p>
                 <h3 class="fw-bold text-dark mb-0">Halo, <?= htmlspecialchars($userName) ?>!</h3>
             </div>
-            <div class="avatar-circle shadow-sm">
+            <div class="avatar-circle shadow-sm" role="button" tabindex="0" title="Menu Akun & Log Out" style="cursor: pointer;" onclick="event.stopPropagation(); const pm = document.querySelector('details.profile-menu'); if (pm) { pm.open = !pm.open; }">
                 <i class="bi bi-person-fill text-white fs-4"></i>
             </div>
         </div>
