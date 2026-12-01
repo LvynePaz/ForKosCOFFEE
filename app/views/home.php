@@ -36,24 +36,15 @@ $selectedOutlet = $_SESSION['selected_outlet'] ?? 'gc';
                 <span class="badge-ui">UI-002</span>
             </div>
             
-            <!-- Menu Navigasi Desktop -->
-            <div class="d-none d-md-flex align-items-center gap-3">
-                <div class="forkos-nav-links">
+            <!-- Menu Navigasi & Profil Akun -->
+            <div class="d-flex align-items-center gap-3">
+                <div class="forkos-nav-links d-none d-md-flex">
                     <a href="index.php?page=home" class="forkos-nav-link active">Home</a>
                     <a href="index.php?page=katalog" class="forkos-nav-link">Katalog Menu</a>
                     <a href="index.php?page=voucher" class="forkos-nav-link">Voucher</a>
                     <a href="index.php?page=pesanan" class="forkos-nav-link">Pesanan</a>
                 </div>
-                <a href="index.php?page=login" class="btn btn-outline-tomoro btn-sm px-3 rounded-pill ms-2">
-                    <i class="bi bi-person-circle me-1"></i> <?= htmlspecialchars($userName) ?>
-                </a>
-            </div>
-
-            <!-- Tampilan Kanan Mobile -->
-            <div class="d-flex d-md-none align-items-center">
-                <a href="index.php?page=login" class="btn btn-sm btn-light rounded-circle p-1">
-                    <i class="bi bi-person-fill text-dark fs-5"></i>
-                </a>
+                <?php require __DIR__ . '/partials/profile_menu.php'; ?>
             </div>
         </div>
     </nav>
@@ -62,14 +53,9 @@ $selectedOutlet = $_SESSION['selected_outlet'] ?? 'gc';
     <main class="container py-3 py-md-4">
         
         <!-- Sapaan Pengguna -->
-        <div class="d-flex justify-content-between align-items-center mb-3 mb-md-4">
-            <div>
-                <p class="text-muted mb-0 small">Selamat datang kembali!</p>
-                <h3 class="fw-bold text-dark mb-0">Halo, <?= htmlspecialchars($userName) ?>!</h3>
-            </div>
-            <div class="avatar-circle shadow-sm">
-                <i class="bi bi-person-fill text-white fs-4"></i>
-            </div>
+        <div class="mb-3 mb-md-4">
+            <p class="text-muted mb-0 small">Selamat datang kembali!</p>
+            <h3 class="fw-bold text-dark mb-0">Halo, <?= htmlspecialchars($userName) ?>!</h3>
         </div>
 
         <!-- Grid Responsif: Desktop 2 Kolom, Mobile Otomatis Menumpuk Sesuai Urutan Figma -->

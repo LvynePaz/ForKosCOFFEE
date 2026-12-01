@@ -1,11 +1,12 @@
 # Database & local configs
 config/database.php
-.env
-.env.*
-!.env.example
+config/fonnte.php
+
 
 # Logs & temp files
 *.log
+sessions/
+scratch/
 
 # OS & Editor
 .DS_Store

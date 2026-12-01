@@ -25,6 +25,7 @@ $totalPrice = (int)($order['total_harga'] ?? 30000);
 $waktuOrder = !empty($order['created_at'])
     ? date('H.i', strtotime($order['created_at']))
     : date('H.i');
+$qrContent = $orderId . '|' . preg_replace('/\s+/', '', (string)$pickupCode);
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -352,24 +353,15 @@ $waktuOrder = !empty($order['created_at'])
                 <span class="badge-ui">UI-005</span>
             </div>
             
-            <!-- Menu Navigasi Desktop -->
-            <div class="d-none d-md-flex align-items-center gap-3">
-                <div class="forkos-nav-links">
+            <!-- Menu Navigasi & Profil Akun -->
+            <div class="d-flex align-items-center gap-3">
+                <div class="forkos-nav-links d-none d-md-flex">
                     <a href="index.php?page=home" class="forkos-nav-link">Home</a>
                     <a href="index.php?page=katalog" class="forkos-nav-link">Katalog Menu</a>
                     <a href="index.php?page=voucher" class="forkos-nav-link">Voucher</a>
                     <a href="index.php?page=pesanan" class="forkos-nav-link active">Pesanan</a>
                 </div>
-                <a href="index.php?page=login" class="btn btn-outline-tomoro btn-sm px-3 rounded-pill ms-2">
-                    <i class="bi bi-person-circle me-1"></i> <?= htmlspecialchars($userName) ?>
-                </a>
-            </div>
-
-            <!-- Tampilan Kanan Mobile -->
-            <div class="d-flex d-md-none align-items-center">
-                <a href="index.php?page=login" class="btn btn-sm btn-light rounded-circle p-1">
-                    <i class="bi bi-person-fill text-dark fs-5"></i>
-                </a>
+                <?php require __DIR__ . '/partials/profile_menu.php'; ?>
             </div>
         </div>
     </nav>
@@ -439,14 +431,14 @@ $waktuOrder = !empty($order['created_at'])
                                     <div class="step-circle">3</div>
                                     <div>
                                         <p class="step-title">Siap Diambil</p>
-                                        <p class="step-desc">—</p>
+                                        <p class="step-desc">&mdash;</p>
                                     </div>
                                 </li>
                                 <li class="tracking-step pending">
                                     <div class="step-circle">4</div>
                                     <div>
                                         <p class="step-title">Selesai</p>
-                                        <p class="step-desc">—</p>
+                                        <p class="step-desc">&mdash;</p>
                                     </div>
                                 </li>
                             </ul>
@@ -459,7 +451,9 @@ $waktuOrder = !empty($order['created_at'])
                             <p class="pickup-label">Pick-up Code</p>
                             <div class="pickup-number"><?= htmlspecialchars((string)$pickupCode) ?></div>
                             <div class="qr-wrapper">
-                                <i class="bi bi-qr-code"></i>
+                                <div id="pickupQr" role="img" aria-label="QR Code Pick-up">
+                                    <i class="bi bi-qr-code"></i>
+                                </div>
                             </div>
                             <p class="small mb-0" style="color: #9ca3af;">
                                 Tunjukkan kode ini saat mengambil pesanan
@@ -548,5 +542,24 @@ $waktuOrder = !empty($order['created_at'])
         </a>
     </div>
 
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script>
+        try {
+            if (typeof QRCode !== 'undefined') {
+                const qrTarget = document.getElementById('pickupQr');
+                qrTarget.innerHTML = '';
+                new QRCode(qrTarget, {
+                    text: <?= json_encode($qrContent, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>,
+                    width: 96,
+                    height: 96,
+                    colorDark: '#111827',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            }
+        } catch (e) {
+            // Gunakan ikon QR bawaan jika CDN offline
+        }
+    </script>
 </body>
 </html>
