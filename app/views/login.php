@@ -1,7 +1,16 @@
 <?php
-$title = $title ?? "Login - ForKos Coffee";
-$message = $message ?? "";
-$otpSent = !empty($_SESSION['otp_auth']['phone']) && time() <= (int)($_SESSION['otp_auth']['expires_at'] ?? 0);
+/**
+ * View: Halaman Login & Verifikasi OTP (UI-001)
+ * Arsitektur: MVC - View Layer (Presentation Only)
+ * Dokumen SDD: Bab 5.2.1 (UI-001)
+ *
+ * @var string $title
+ * @var string $message
+ * @var bool   $otpSent
+ */
+$title   = $title ?? 'Login - ForKos Coffee';
+$message = $message ?? '';
+$otpSent = $otpSent ?? (!empty($_SESSION['otp_auth']['phone']) && time() <= (int)($_SESSION['otp_auth']['expires_at'] ?? 0));
 ?>
 <!DOCTYPE html>
 <html lang="id">

@@ -1,14 +1,18 @@
 <?php
-$userName = $_SESSION['user_name'] ?? 'Cikocut';
-
-if (isset($_GET['clear_orders'])) {
-    unset($_SESSION['order_history'], $_SESSION['active_order']);
-}
-
-if (isset($_GET['outlet']) && in_array($_GET['outlet'], ['gc', 'batu_ampar'], true)) {
-    $_SESSION['selected_outlet'] = $_GET['outlet'];
-}
-$selectedOutlet = $_SESSION['selected_outlet'] ?? 'gc';
+/**
+ * View: Halaman Utama / Home (UI-002)
+ * Arsitektur: MVC - View Layer (Presentation Only)
+ * Dokumen SDD: Bab 5.2.2 (UI-002)
+ *
+ * @var string $userName
+ * @var array  $outlets
+ * @var string $selectedOutlet
+ * @var int    $voucherCount
+ */
+$userName       = $userName ?? ($_SESSION['user_name'] ?? 'Cikocut');
+$outlets        = $outlets ?? [];
+$selectedOutlet = $selectedOutlet ?? 'gc';
+$voucherCount   = $voucherCount ?? 0;
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -43,6 +47,7 @@ $selectedOutlet = $_SESSION['selected_outlet'] ?? 'gc';
                     <a href="index.php?page=katalog" class="forkos-nav-link">Katalog Menu</a>
                     <a href="index.php?page=voucher" class="forkos-nav-link">Voucher</a>
                     <a href="index.php?page=pesanan" class="forkos-nav-link">Pesanan</a>
+                    <a href="index.php?page=kasir" class="forkos-nav-link">Kasir</a>
                 </div>
                 <?php require __DIR__ . '/partials/profile_menu.php'; ?>
             </div>
@@ -115,47 +120,33 @@ $selectedOutlet = $_SESSION['selected_outlet'] ?? 'gc';
                         <span class="fw-bold text-dark" style="font-size: 0.9rem;">Pilih Outlet Terdekat</span>
                     </div>
                     
-                    <!-- Outlet 1: ForKos Coffee GC -->
-                    <a href="index.php?page=katalog&outlet=gc" class="text-decoration-none text-dark d-block mb-2 mb-md-3">
-                        <div class="card-outlet p-2 p-md-3 d-flex justify-content-between align-items-center shadow-sm">
-                            <div class="d-flex align-items-center gap-3">
-                                <div class="icon-pin-box">
-                                    <i class="bi bi-geo-alt-fill text-orange fs-4"></i>
+                    <?php foreach ($outlets as $ot): ?>
+                        <?php
+                            $slug     = $ot['slug'] ?? (string)($ot['id_outlet'] ?? 'gc');
+                            $isChosen = ($selectedOutlet === $slug);
+                        ?>
+                        <a href="index.php?page=katalog&amp;outlet=<?= urlencode($slug) ?>" class="text-decoration-none text-dark d-block mb-2 mb-md-3">
+                            <div class="card-outlet p-2 p-md-3 d-flex justify-content-between align-items-center shadow-sm">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="icon-pin-box">
+                                        <i class="bi bi-geo-alt-fill text-orange fs-4"></i>
+                                    </div>
+                                    <div>
+                                        <span class="d-block fw-bold text-dark" style="font-size: 0.85rem;"><?= htmlspecialchars($ot['nama_outlet']) ?></span>
+                                        <span class="d-block text-muted small"><?= htmlspecialchars($ot['lokasi']) ?></span>
+                                        <span class="d-block text-muted small mt-1">
+                                            <strong><?= htmlspecialchars($ot['jarak'] ?? '0.5 km') ?></strong> &bull; <?= htmlspecialchars($ot['jam_buka'] ?? 'Buka 24 JAM') ?> &bull; <?= htmlspecialchars($ot['estimasi'] ?? 'Est. 8-12 menit') ?>
+                                        </span>
+                                    </div>
                                 </div>
-                                <div>
-                                    <span class="d-block fw-bold text-dark" style="font-size: 0.85rem;">ForKos Coffee GC</span>
-                                    <span class="d-block text-muted small">Jl. Grand City Balikpapan No.2</span>
-                                    <span class="d-block text-muted small mt-1"><strong>0.4 km</strong> &bull; Buka 24 JAM &bull; Est. 8-12 menit</span>
-                                </div>
+                                <?php if ($isChosen): ?>
+                                    <span class="badge-status-pilih">Dipilih</span>
+                                <?php else: ?>
+                                    <span class="badge-status-outlet">Outlet Aktif</span>
+                                <?php endif; ?>
                             </div>
-                            <?php if ($selectedOutlet === 'gc'): ?>
-                                <span class="badge-status-pilih">Dipilih</span>
-                            <?php else: ?>
-                                <span class="badge-status-outlet">Outlet Aktif</span>
-                            <?php endif; ?>
-                        </div>
-                    </a>
-
-                    <!-- Outlet 2: ForKos Coffee Batu Ampar -->
-                    <a href="index.php?page=katalog&outlet=batu_ampar" class="text-decoration-none text-dark d-block">
-                        <div class="card-outlet p-2 p-md-3 d-flex justify-content-between align-items-center shadow-sm">
-                            <div class="d-flex align-items-center gap-3">
-                                <div class="icon-pin-box">
-                                    <i class="bi bi-geo-alt-fill text-orange fs-4"></i>
-                                </div>
-                                <div>
-                                    <span class="d-block fw-bold text-dark" style="font-size: 0.85rem;">ForKos Coffee Batu Ampar</span>
-                                    <span class="d-block text-muted small">Jl. Bangka IX No. 24, Balikpapan</span>
-                                    <span class="d-block text-muted small mt-1"><strong>0.8 km</strong> &bull; Buka 24 JAM &bull; Est. 10-15 menit</span>
-                                </div>
-                            </div>
-                            <?php if ($selectedOutlet === 'batu_ampar'): ?>
-                                <span class="badge-status-pilih">Dipilih</span>
-                            <?php else: ?>
-                                <span class="badge-status-outlet">Outlet Aktif</span>
-                            <?php endif; ?>
-                        </div>
-                    </a>
+                        </a>
+                    <?php endforeach; ?>
                 </div>
 
             </div>

@@ -2,18 +2,34 @@
 /**
  * Controller CheckoutController
  * Arsitektur: MVC - Controller Layer
+ * Dokumen SDD: Bab 5.2.4 (UI-004 Halaman Keranjang & Checkout)
  */
 
 require_once dirname(__DIR__) . '/models/Product.php';
 require_once dirname(__DIR__) . '/models/Voucher.php';
+require_once dirname(__DIR__) . '/models/Outlet.php';
+require_once dirname(__DIR__) . '/models/Cart.php';
+require_once dirname(__DIR__) . '/models/User.php';
 
 class CheckoutController {
     private Product $productModel;
     private Voucher $voucherModel;
+    private Outlet $outletModel;
+    private Cart $cartModel;
+    private User $userModel;
 
-    public function __construct(?Product $productModel = null, ?Voucher $voucherModel = null) {
+    public function __construct(
+        ?Product $productModel = null,
+        ?Voucher $voucherModel = null,
+        ?Outlet $outletModel = null,
+        ?Cart $cartModel = null,
+        ?User $userModel = null
+    ) {
         $this->productModel = $productModel ?? new Product();
         $this->voucherModel = $voucherModel ?? new Voucher();
+        $this->outletModel  = $outletModel ?? new Outlet();
+        $this->cartModel    = $cartModel ?? new Cart();
+        $this->userModel    = $userModel ?? new User();
     }
 
     public function index(): void {
@@ -21,66 +37,43 @@ class CheckoutController {
             session_start();
         }
 
-        if (!isset($_SESSION['cart']) || !is_array($_SESSION['cart'])) {
-            $_SESSION['cart'] = [];
-        }
+        $userId = $this->userModel->getActiveUserId();
 
-        $outlets = [
-            'gc' => 'ForKos Coffee GC',
-            'batu_ampar' => 'ForKos Coffee Batu Ampar'
-        ];
-        $outletId = $_GET['outlet'] ?? 'gc';
-        $outletId = is_string($outletId) && isset($outlets[$outletId]) ? $outletId : 'gc';
+        $requestedOutlet = $_GET['outlet'] ?? ($_SESSION['selected_outlet'] ?? 'gc');
+        $outlet          = $this->outletModel->findByIdentifier($requestedOutlet);
+        $outletId        = $outlet['slug'];
+        $_SESSION['selected_outlet'] = $outletId;
 
-        // Jika user klik menu tertentu langsung lewat query ?id=X dan keranjang kosong
+        $cart = $this->cartModel->getItems($userId);
+
+        // Jika user membuka checkout langsung lewat query ?id=X dan keranjang masih kosong
         $singleId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
-        if ($singleId && empty($_SESSION['cart'])) {
-            $catalog = $this->productModel->getCatalog();
-            foreach ($catalog as $item) {
-                if ($item['id'] === $singleId) {
-                    $_SESSION['cart'][$singleId] = [
-                        'id'          => $item['id'],
-                        'nama'        => $item['nama'],
-                        'harga'       => (int)$item['harga'],
-                        'kategori'    => $item['kategori'] ?? 'Kopi',
-                        'gambar'      => $item['gambar'] ?? '',
-                        'quantity'    => 1,
-                        'kustomisasi' => 'Reguler • Gula Normal • Tanpa topping'
-                    ];
-                    break;
-                }
-            }
+        if ($singleId && empty($cart)) {
+            $this->cartModel->addItem($userId, (int)$singleId, null, 1);
+            $cart = $this->cartModel->getItems($userId);
         }
 
-        // Handle kuantitas tambah / kurang lewat action
-        $action = $_GET['action'] ?? '';
+        // Handle perubahan kuantitas item keranjang di DB (`item_keranjang`)
+        $action   = $_GET['action'] ?? '';
         $targetId = filter_var($_GET['item_id'] ?? null, FILTER_VALIDATE_INT);
-        if ($targetId && isset($_SESSION['cart'][$targetId])) {
-            if ($action === 'inc') {
-                $_SESSION['cart'][$targetId]['quantity'] += 1;
-            } elseif ($action === 'dec') {
-                $_SESSION['cart'][$targetId]['quantity'] -= 1;
-                if ($_SESSION['cart'][$targetId]['quantity'] <= 0) {
-                    unset($_SESSION['cart'][$targetId]);
-                }
-            }
+        if ($targetId && ($action === 'inc' || $action === 'dec')) {
+            $this->cartModel->updateItemQuantity($userId, (int)$targetId, $action === 'inc' ? 1 : -1);
             header('Location: index.php?page=checkout&outlet=' . urlencode($outletId));
             exit;
         }
 
-        $cart = $_SESSION['cart'];
         $subtotal = 0;
         foreach ($cart as $c) {
             $subtotal += (int)$c['harga'] * (int)$c['quantity'];
         }
 
-        // Validasi voucher yang dipilih, lalu simpan ke session agar tetap terbawa ke checkout.
+        // Validasi voucher dari database, simpan di session untuk proses bayar
         if (isset($_GET['voucher'])) {
             $requestedCode = is_string($_GET['voucher']) ? trim($_GET['voucher']) : '';
-            $voucher = $this->voucherModel->findActive($requestedCode);
+            $voucher       = $this->voucherModel->findActive($requestedCode);
 
             if ($voucher === null) {
-                $_SESSION['checkout_voucher_message'] = 'Kode voucher tidak valid.';
+                $_SESSION['checkout_voucher_message']      = 'Kode voucher tidak valid atau sudah tidak aktif.';
                 $_SESSION['checkout_voucher_message_type'] = 'danger';
             } elseif (!$this->voucherModel->isEligible($voucher, $subtotal)) {
                 $_SESSION['checkout_voucher_message'] = $subtotal === 0
@@ -88,8 +81,8 @@ class CheckoutController {
                     : 'Voucher ini belum memenuhi minimum belanja Rp' . number_format((int)$voucher['minimum'], 0, ',', '.') . '.';
                 $_SESSION['checkout_voucher_message_type'] = 'danger';
             } else {
-                $_SESSION['checkout_voucher'] = $voucher['kode'];
-                $_SESSION['checkout_voucher_message'] = 'Voucher berhasil digunakan.';
+                $_SESSION['checkout_voucher']              = $voucher['kode'];
+                $_SESSION['checkout_voucher_message']      = 'Voucher berhasil digunakan.';
                 $_SESSION['checkout_voucher_message_type'] = 'success';
             }
 
@@ -99,13 +92,13 @@ class CheckoutController {
 
         if (isset($_GET['remove_voucher'])) {
             unset($_SESSION['checkout_voucher']);
-            $_SESSION['checkout_voucher_message'] = 'Voucher dihapus.';
+            $_SESSION['checkout_voucher_message']      = 'Voucher dihapus.';
             $_SESSION['checkout_voucher_message_type'] = 'success';
             header('Location: index.php?page=checkout&outlet=' . urlencode($outletId));
             exit;
         }
 
-        $selectedVoucher = null;
+        $selectedVoucher     = null;
         $selectedVoucherCode = $_SESSION['checkout_voucher'] ?? '';
         if (is_string($selectedVoucherCode) && $selectedVoucherCode !== '') {
             $selectedVoucher = $this->voucherModel->findActive($selectedVoucherCode);
@@ -115,35 +108,35 @@ class CheckoutController {
         }
 
         $serviceFee = !empty($cart) ? 2000 : 0;
-        // Hitung diskon dari subtotal keranjang tanpa mengurangi biaya layanan.
-        $discount = $selectedVoucher !== null
+        $discount   = $selectedVoucher !== null
             ? $this->voucherModel->calculateDiscount($selectedVoucher, $subtotal)
             : 0;
-        $total = max(0, $subtotal + $serviceFee - $discount);
+        $total      = max(0, $subtotal + $serviceFee - $discount);
 
-        $voucherMessage = $_SESSION['checkout_voucher_message'] ?? null;
+        $voucherMessage     = $_SESSION['checkout_voucher_message'] ?? '';
         $voucherMessageType = $_SESSION['checkout_voucher_message_type'] ?? 'success';
         unset($_SESSION['checkout_voucher_message'], $_SESSION['checkout_voucher_message_type']);
 
         if ($selectedVoucher !== null && !$this->voucherModel->isEligible($selectedVoucher, $subtotal)) {
-            $voucherMessage = 'Voucher belum memenuhi minimum belanja Rp' . number_format((int)$selectedVoucher['minimum'], 0, ',', '.') . '.';
+            $voucherMessage     = 'Voucher belum memenuhi minimum belanja Rp' . number_format((int)$selectedVoucher['minimum'], 0, ',', '.') . '.';
             $voucherMessageType = 'warning';
         }
 
-        $firstItem = !empty($cart) ? reset($cart) : ['nama' => 'Menu Kopi', 'harga' => 25000];
+        $firstItem = !empty($cart) ? reset($cart) : ['id' => 1, 'nama' => 'Caramel Macchiato', 'harga' => 28000];
 
         $this->renderView('checkout', [
-            'item'       => $firstItem,
-            'cart'       => $cart,
-            'subtotal'   => $subtotal,
-            'serviceFee' => $serviceFee,
-            'selectedVoucher' => $selectedVoucher,
-            'discount'   => $discount,
-            'total'      => $total,
-            'voucherMessage' => $voucherMessage,
+            'userName'           => $_SESSION['user_name'] ?? 'Cikocut',
+            'item'               => $firstItem,
+            'cart'               => $cart,
+            'subtotal'           => $subtotal,
+            'serviceFee'         => $serviceFee,
+            'selectedVoucher'    => $selectedVoucher,
+            'discount'           => $discount,
+            'total'              => $total,
+            'voucherMessage'     => $voucherMessage,
             'voucherMessageType' => $voucherMessageType,
-            'outlet'     => $outlets[$outletId],
-            'outletId'   => $outletId
+            'outlet'             => $outlet['nama_outlet'],
+            'outletId'           => $outletId
         ]);
     }
 

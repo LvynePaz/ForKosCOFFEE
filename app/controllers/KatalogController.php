@@ -7,82 +7,91 @@
 
 require_once dirname(__DIR__) . '/models/Product.php';
 require_once dirname(__DIR__) . '/models/Outlet.php';
+require_once dirname(__DIR__) . '/models/Addon.php';
+require_once dirname(__DIR__) . '/models/Cart.php';
+require_once dirname(__DIR__) . '/models/User.php';
 
 class KatalogController {
     private Product $productModel;
     private Outlet $outletModel;
+    private Addon $addonModel;
+    private Cart $cartModel;
+    private User $userModel;
 
-    public function __construct(?Product $prod = null, ?Outlet $outlet = null) {
+    public function __construct(
+        ?Product $prod = null,
+        ?Outlet $outlet = null,
+        ?Addon $addon = null,
+        ?Cart $cart = null,
+        ?User $user = null
+    ) {
         $this->productModel = $prod ?? new Product();
         $this->outletModel  = $outlet ?? new Outlet();
+        $this->addonModel   = $addon ?? new Addon();
+        $this->cartModel    = $cart ?? new Cart();
+        $this->userModel    = $user ?? new User();
     }
 
     /**
-     * Menampilkan katalog menu kopi
+     * Menampilkan katalog menu kopi per outlet & menangani tambah item ke keranjang DB
      */
     public function index(): void {
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
         }
 
-        if (!isset($_SESSION['cart']) || !is_array($_SESSION['cart'])) {
-            $_SESSION['cart'] = [];
-        }
+        $userId = $this->userModel->getActiveUserId();
 
-        $outletId = $_GET['outlet'] ?? 'gc';
-        $outletNames = [
-            'gc' => 'ForKos Coffee GC',
-            'batu_ampar' => 'ForKos Coffee Batu Ampar'
-        ];
-        $outletId = is_string($outletId) && isset($outletNames[$outletId]) ? $outletId : 'gc';
-        $outletName = $outletNames[$outletId];
+        $requestedOutlet = $_GET['outlet'] ?? ($_SESSION['selected_outlet'] ?? 'gc');
+        $outlet          = $this->outletModel->findByIdentifier($requestedOutlet);
+        $outletId        = $outlet['slug'];
+        $outletName      = $outlet['nama_outlet'];
+        $_SESSION['selected_outlet'] = $outletId;
 
-        // Handle tambah item ke keranjang
-        $action = $_GET['action'] ?? '';
+        // Handle tambah item ke keranjang (mendukung GET ?action=add&id=... dan POST)
+        $action = $_REQUEST['action'] ?? '';
         if ($action === 'add') {
-            $productId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
+            $productId  = filter_var($_REQUEST['id'] ?? null, FILTER_VALIDATE_INT);
+            $addonId    = filter_var($_REQUEST['addon_id'] ?? null, FILTER_VALIDATE_INT);
+            $customNote = trim((string)($_REQUEST['note'] ?? ''));
+
             if ($productId) {
-                $catalog = $this->productModel->getCatalog();
-                foreach ($catalog as $item) {
-                    if ($item['id'] === $productId) {
-                        if (isset($_SESSION['cart'][$productId])) {
-                            $_SESSION['cart'][$productId]['quantity'] += 1;
-                        } else {
-                            $_SESSION['cart'][$productId] = [
-                                'id'          => $item['id'],
-                                'nama'        => $item['nama'],
-                                'harga'       => (int)$item['harga'],
-                                'kategori'    => $item['kategori'] ?? 'Kopi',
-                                'gambar'      => $item['gambar'] ?? '',
-                                'quantity'    => 1,
-                                'kustomisasi' => 'Reguler • Gula Normal • Tanpa topping'
-                            ];
-                        }
-                        break;
-                    }
-                }
+                $this->cartModel->addItem(
+                    $userId,
+                    (int)$productId,
+                    $addonId ? (int)$addonId : null,
+                    1,
+                    $customNote !== '' ? $customNote : null
+                );
             }
+
             header('Location: index.php?page=katalog&outlet=' . urlencode($outletId) . '&added=1');
             exit;
         }
 
+        $cartItems = $this->cartModel->getItems($userId);
         $cartCount = 0;
         $cartTotal = 0;
-        foreach ($_SESSION['cart'] as $c) {
+        foreach ($cartItems as $c) {
             $cartCount += (int)$c['quantity'];
             $cartTotal += (int)$c['harga'] * (int)$c['quantity'];
         }
 
-        $produkList = $this->productModel->getCatalog();
-        $kategori   = ['Semua', 'Kopi', 'Non-Kopi', 'Makanan', 'Snack'];
+        $produkList = $this->productModel->getCatalog($outletId);
+        $kategori   = $this->productModel->getCategories();
+        $addons     = $this->addonModel->findAll();
 
         $this->renderView('katalog', [
+            'userName'   => $_SESSION['user_name'] ?? 'Cikocut',
             'outlet'     => $outletName,
             'outletName' => $outletName,
             'outletId'   => $outletId,
             'produk'     => $produkList,
+            'products'   => $produkList,
+            'menus'      => $produkList,
             'menuList'   => $produkList,
             'kategori'   => $kategori,
+            'addons'     => $addons,
             'cartCount'  => $cartCount,
             'cartTotal'  => $cartTotal
         ]);

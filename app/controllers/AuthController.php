@@ -12,7 +12,7 @@ class AuthController {
 
     public function __construct(?User $model = null) {
         $this->userModel = $model ?? new User();
-        if (session_status() === PHP_SESSION_NONE) {
+        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
             session_start();
         }
     }
@@ -21,14 +21,12 @@ class AuthController {
      * Menampilkan formulir login (UI-001)
      */
     public function showLoginForm(string $message = ""): void {
-        if (isset($_SESSION['user_phone'])) {
-            header("Location: index.php");
-            exit;
-        }
+        $otpSent = !empty($_SESSION['otp_auth']['phone']) && time() <= (int)($_SESSION['otp_auth']['expires_at'] ?? 0);
 
         $this->renderView('login', [
             'title'   => 'Login - ForKos Coffee',
-            'message' => $message
+            'message' => $message,
+            'otpSent' => $otpSent
         ]);
     }
 
@@ -64,8 +62,8 @@ class AuthController {
             return;
         }
 
-        $otp = $this->userModel->generateAndStoreOtp($normalizedPhone);
-        $pesan = "Kode OTP ForKos Coffee Anda: *{$otp}*\nBerlaku 5 menit. Jangan bagikan kode ini ke siapa pun.";
+        $otp    = $this->userModel->generateAndStoreOtp($normalizedPhone);
+        $pesan  = "Kode OTP ForKos Coffee Anda: *{$otp}*\nBerlaku 5 menit. Jangan bagikan kode ini ke siapa pun.";
         $result = $this->sendViaFonnte($token, $normalizedPhone, $pesan);
 
         if (!$result['ok']) {
@@ -78,26 +76,32 @@ class AuthController {
     }
 
     /**
-     * Memproses verifikasi login dan OTP
+     * Memproses verifikasi login dan OTP terhadap sesi OTP & tabel `pengguna`
      */
     public function login(): void {
-        $phone = trim($_POST["phone"] ?? "");
+        $phone    = trim($_POST["phone"] ?? "");
         $otpArray = $_POST["otp"] ?? [];
-        $otp = is_array($otpArray) ? implode("", $otpArray) : (string)$otpArray;
+        $otp      = is_array($otpArray) ? implode("", $otpArray) : (string)$otpArray;
+        $cleanOtp = preg_replace('/\D+/', '', $otp) ?? '';
 
         if (User::normalizePhone($phone) === '') {
             $this->showLoginForm("Nomor telepon tidak valid.");
             return;
         }
 
-        if (strlen(preg_replace('/\D+/', '', $otp) ?? '') !== 6) {
+        if (strlen($cleanOtp) !== 6) {
             $this->showLoginForm("Kode OTP harus 6 digit lengkap.");
             return;
         }
 
-        if ($this->userModel->verifyPhoneAndOtp($phone, $otp)) {
-            header("Location: index.php");
-            exit;
+        try {
+            if ($this->userModel->verifyPhoneAndOtp($phone, $cleanOtp)) {
+                header("Location: index.php?page=home");
+                exit;
+            }
+        } catch (Throwable $e) {
+            $this->showLoginForm("Gagal memproses login: " . $e->getMessage());
+            return;
         }
 
         $this->showLoginForm("Kode verifikasi OTP salah atau kedaluwarsa.");
@@ -107,7 +111,7 @@ class AuthController {
      * Keluar dari sesi (Logout)
      */
     public function logout(): void {
-        if (session_status() === PHP_SESSION_NONE) {
+        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
             session_start();
         }
         $_SESSION = [];
@@ -147,7 +151,7 @@ class AuthController {
             ],
         ]);
 
-        $response = curl_exec($curl);
+        $response  = curl_exec($curl);
         $curlError = curl_error($curl);
         curl_close($curl);
 

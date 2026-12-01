@@ -15,37 +15,35 @@ class Outlet {
     }
 
     /**
-     * Mengambil seluruh data cabang outlet terdekat
+     * Mengambil seluruh data cabang outlet dari database
      */
     public function findAll(): array {
-        try {
-            $stmt = $this->db->query("SELECT * FROM outlet ORDER BY id_outlet ASC");
-            $outlets = $stmt->fetchAll();
+        $stmt = $this->db->query(
+            "SELECT id_outlet, slug, nama_outlet, lokasi, jarak, jam_buka, estimasi 
+             FROM outlet 
+             ORDER BY id_outlet ASC"
+        );
+        return $stmt->fetchAll();
+    }
 
-            if (!empty($outlets)) {
-                return $outlets;
+    /**
+     * Mencari outlet berdasarkan id_outlet (int) atau slug (string seperti 'gc', 'batu_ampar')
+     */
+    public function findByIdentifier(int|string|null $identifier = null): array {
+        $outlets = $this->findAll();
+
+        if ($identifier !== null && $identifier !== '') {
+            foreach ($outlets as $outlet) {
+                if ((string)$outlet['id_outlet'] === (string)$identifier || $outlet['slug'] === (string)$identifier) {
+                    return $outlet;
+                }
             }
-        } catch (Exception $e) {
-            // Fallback jika tabel outlet di DB belum diisi data
         }
 
-        // Data default sesuai rancangan SDD UI-002
-        return [
-            [
-                'id_outlet'   => 1,
-                'nama_outlet' => 'TOMORO Coffee GC',
-                'lokasi'      => 'Jl. Grand City Balikpapan No.2',
-                'jarak'       => '0.4 km',
-                'status'      => 'Dipilih'
-            ],
-            [
-                'id_outlet'   => 2,
-                'nama_outlet' => 'TOMORO Coffee Batu Ampar',
-                'lokasi'      => 'Jl. Bangka IX No. 24, Balikpapan',
-                'jarak'       => '0.8 km',
-                'status'      => 'Outlet Aktif'
-            ]
-        ];
+        if (!empty($outlets)) {
+            return $outlets[0];
+        }
+
+        throw new RuntimeException('Data outlet belum tersedia di database.');
     }
 }
-
