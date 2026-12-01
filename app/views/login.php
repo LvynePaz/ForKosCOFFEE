@@ -1,6 +1,7 @@
 <?php
 $title = $title ?? "Login - ForKos Coffee";
 $message = $message ?? "";
+$otpSent = !empty($_SESSION['otp_auth']['phone']) && time() <= (int)($_SESSION['otp_auth']['expires_at'] ?? 0);
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -219,28 +220,30 @@ $message = $message ?? "";
                     <label class="form-label fw-bold text-dark mb-1" style="font-size: 0.82rem;">Nomor telepon</label>
                     <div class="input-group-phone-custom">
                         <span class="prefix-phone">+62</span>
-                        <input type="tel" id="phoneInput" name="phone" class="input-phone-field" placeholder="812 3456 7890" value="<?= htmlspecialchars($_POST['phone'] ?? '', ENT_QUOTES, 'UTF-8') ?>" required>
+                        <input type="tel" id="phoneInput" name="phone" class="input-phone-field" placeholder="812 3456 7890" value="<?= htmlspecialchars($_POST['phone'] ?? '', ENT_QUOTES, 'UTF-8') ?>" required autofocus>
                     </div>
                     <button type="button" id="btnSendOtp" class="btn-otp-action">Kirim OTP</button>
                     <div id="otpStatus" class="small mt-2 d-none"></div>
                 </div>
 
-                <!-- Input 6 Digit Kotak OTP -->
-                <div class="mb-4">
-                    <label class="form-label fw-bold text-dark mb-2" style="font-size: 0.82rem;">Masukkan kode OTP</label>
-                    <div class="otp-inputs-wrapper">
-                        <input type="text" inputmode="numeric" name="otp[]" maxlength="1" class="otp-digit-box" autofocus>
-                        <input type="text" inputmode="numeric" name="otp[]" maxlength="1" class="otp-digit-box">
-                        <input type="text" inputmode="numeric" name="otp[]" maxlength="1" class="otp-digit-box">
-                        <input type="text" inputmode="numeric" name="otp[]" maxlength="1" class="otp-digit-box">
-                        <input type="text" inputmode="numeric" name="otp[]" maxlength="1" class="otp-digit-box">
-                        <input type="text" inputmode="numeric" name="otp[]" maxlength="1" class="otp-digit-box">
+                <!-- Area Verifikasi OTP (muncul setelah user klik Kirim OTP) -->
+                <div id="otpSection" class="<?= $otpSent ? '' : 'd-none' ?>">
+                    <div class="mb-4 mt-4">
+                        <label class="form-label fw-bold text-dark mb-2" style="font-size: 0.82rem;">Masukkan kode OTP</label>
+                        <div class="otp-inputs-wrapper">
+                            <input type="text" inputmode="numeric" name="otp[]" maxlength="1" class="otp-digit-box">
+                            <input type="text" inputmode="numeric" name="otp[]" maxlength="1" class="otp-digit-box">
+                            <input type="text" inputmode="numeric" name="otp[]" maxlength="1" class="otp-digit-box">
+                            <input type="text" inputmode="numeric" name="otp[]" maxlength="1" class="otp-digit-box">
+                            <input type="text" inputmode="numeric" name="otp[]" maxlength="1" class="otp-digit-box">
+                            <input type="text" inputmode="numeric" name="otp[]" maxlength="1" class="otp-digit-box">
+                        </div>
                     </div>
-                </div>
 
-                <!-- Tombol Submit Verifikasi -->
-                <button type="submit" class="btn-verify-action mb-2">Verifikasi</button>
-                <p class="text-center text-muted small mb-0" style="font-size: 0.72rem;">Validasi Berhasil setelah verifikasi</p>
+                    <!-- Tombol Submit Verifikasi -->
+                    <button type="submit" class="btn-verify-action mb-2">Verifikasi</button>
+                    <p class="text-center text-muted small mb-0" style="font-size: 0.72rem;">Validasi Berhasil setelah verifikasi</p>
+                </div>
             </form>
 
         </div>
@@ -274,7 +277,15 @@ $message = $message ?? "";
         const btnSendOtp = document.getElementById('btnSendOtp');
         const phoneInput = document.getElementById('phoneInput');
         const otpStatus = document.getElementById('otpStatus');
+        const otpSection = document.getElementById('otpSection');
         let countdownTimer = null;
+
+        phoneInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && otpSection.classList.contains('d-none')) {
+                e.preventDefault();
+                btnSendOtp.click();
+            }
+        });
 
         function setOtpStatus(text, isError) {
             otpStatus.textContent = text;
@@ -303,6 +314,7 @@ $message = $message ?? "";
                 setOtpStatus(data.message || 'Gagal mengirim OTP.', !data.ok);
 
                 if (data.ok) {
+                    otpSection.classList.remove('d-none');
                     otpInputs.forEach(el => { el.value = ''; });
                     otpInputs[0].focus();
                     let seconds = 30;

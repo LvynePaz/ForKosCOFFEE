@@ -53,14 +53,9 @@ $selectedOutlet = $_SESSION['selected_outlet'] ?? 'gc';
     <main class="container py-3 py-md-4">
         
         <!-- Sapaan Pengguna -->
-        <div class="d-flex justify-content-between align-items-center mb-3 mb-md-4">
-            <div>
-                <p class="text-muted mb-0 small">Selamat datang kembali!</p>
-                <h3 class="fw-bold text-dark mb-0">Halo, <?= htmlspecialchars($userName) ?>!</h3>
-            </div>
-            <div class="avatar-circle shadow-sm" role="button" tabindex="0" title="Menu Akun & Log Out" style="cursor: pointer;" onclick="event.stopPropagation(); const pm = document.querySelector('details.profile-menu'); if (pm) { pm.open = !pm.open; }">
-                <i class="bi bi-person-fill text-white fs-4"></i>
-            </div>
+        <div class="mb-3 mb-md-4">
+            <p class="text-muted mb-0 small">Selamat datang kembali!</p>
+            <h3 class="fw-bold text-dark mb-0">Halo, <?= htmlspecialchars($userName) ?>!</h3>
         </div>
 
         <!-- Grid Responsif: Desktop 2 Kolom, Mobile Otomatis Menumpuk Sesuai Urutan Figma -->

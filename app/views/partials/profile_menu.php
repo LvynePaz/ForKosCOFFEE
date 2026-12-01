@@ -5,13 +5,10 @@ $isLoggedIn = $profilePhone !== '';
 ?>
 <details class="profile-menu">
     <summary class="profile-trigger" aria-label="Menu akun pengguna">
-        <span class="btn btn-outline-tomoro btn-sm px-3 rounded-pill d-none d-md-inline-flex align-items-center gap-1">
+        <span class="btn btn-outline-tomoro btn-sm px-3 rounded-pill d-inline-flex align-items-center gap-1">
             <i class="bi bi-person-circle"></i>
             <span><?= htmlspecialchars($profileName) ?></span>
             <i class="bi bi-chevron-down profile-chevron"></i>
-        </span>
-        <span class="btn btn-sm btn-light rounded-circle p-1 d-inline-flex d-md-none align-items-center justify-content-center" style="width: 34px; height: 34px;">
-            <i class="bi bi-person-fill text-dark fs-5"></i>
         </span>
     </summary>
 

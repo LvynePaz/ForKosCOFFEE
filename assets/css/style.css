@@ -85,17 +85,6 @@ body.app-body {
     transform: translateY(1px);
 }
 
-/* Avatar Pengguna */
-.avatar-circle {
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    background-color: #333333;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-}
-
 /* Menu Utama (Grid Buttons) */
 .menu-item-btn {
     background: #ffffff;
