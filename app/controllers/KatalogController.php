@@ -40,8 +40,7 @@ class KatalogController {
             session_start();
         }
 
-        $userId = $this->userModel->getActiveUserId();
-
+        $isLoggedIn      = !empty($_SESSION['user_phone']);
         $requestedOutlet = $_GET['outlet'] ?? ($_SESSION['selected_outlet'] ?? 'gc');
         $outlet          = $this->outletModel->findByIdentifier($requestedOutlet);
         $outletId        = $outlet['slug'];
@@ -55,6 +54,18 @@ class KatalogController {
             $addonId    = filter_var($_REQUEST['addon_id'] ?? null, FILTER_VALIDATE_INT);
             $customNote = trim((string)($_REQUEST['note'] ?? ''));
 
+            if (!$isLoggedIn) {
+                $redirectUrl = 'index.php?page=katalog&action=add&outlet=' . urlencode($outletId)
+                    . ($productId ? '&id=' . (int)$productId : '')
+                    . ($addonId ? '&addon_id=' . (int)$addonId : '')
+                    . ($customNote !== '' ? '&note=' . urlencode($customNote) : '');
+                $_SESSION['redirect_after_login'] = $redirectUrl;
+                $_SESSION['login_notice'] = 'Silakan login dengan nomor WhatsApp terlebih dahulu untuk memesan minuman.';
+                header('Location: index.php?page=login');
+                exit;
+            }
+
+            $userId = $this->userModel->getActiveUserId();
             if ($productId) {
                 $this->cartModel->addItem(
                     $userId,
@@ -69,7 +80,7 @@ class KatalogController {
             exit;
         }
 
-        $cartItems = $this->cartModel->getItems($userId);
+        $cartItems = $isLoggedIn ? $this->cartModel->getItems($this->userModel->getActiveUserId()) : [];
         $cartCount = 0;
         $cartTotal = 0;
         foreach ($cartItems as $c) {
@@ -82,7 +93,7 @@ class KatalogController {
         $addons     = $this->addonModel->findAll();
 
         $this->renderView('katalog', [
-            'userName'   => $_SESSION['user_name'] ?? 'Cikocut',
+            'userName'   => $_SESSION['user_name'] ?? 'Guest',
             'outlet'     => $outletName,
             'outletName' => $outletName,
             'outletId'   => $outletId,

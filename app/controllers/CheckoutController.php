@@ -37,10 +37,18 @@ class CheckoutController {
             session_start();
         }
 
-        $userId = $this->userModel->getActiveUserId();
-
         $requestedOutlet = $_GET['outlet'] ?? ($_SESSION['selected_outlet'] ?? 'gc');
-        $outlet          = $this->outletModel->findByIdentifier($requestedOutlet);
+        if (empty($_SESSION['user_phone'])) {
+            $redirectUrl = 'index.php?page=checkout&outlet=' . urlencode((string)$requestedOutlet)
+                . (isset($_GET['id']) ? '&id=' . urlencode((string)$_GET['id']) : '');
+            $_SESSION['redirect_after_login'] = $redirectUrl;
+            $_SESSION['login_notice'] = 'Silakan login dengan nomor WhatsApp terlebih dahulu untuk melanjutkan pesanan.';
+            header('Location: index.php?page=login');
+            exit;
+        }
+
+        $userId = $this->userModel->getActiveUserId();
+        $outlet = $this->outletModel->findByIdentifier($requestedOutlet);
         $outletId        = $outlet['slug'];
         $_SESSION['selected_outlet'] = $outletId;
 
@@ -125,7 +133,7 @@ class CheckoutController {
         $firstItem = !empty($cart) ? reset($cart) : ['id' => 1, 'nama' => 'Caramel Macchiato', 'harga' => 28000];
 
         $this->renderView('checkout', [
-            'userName'           => $_SESSION['user_name'] ?? 'Cikocut',
+            'userName'           => $_SESSION['user_name'] ?? 'Guest',
             'item'               => $firstItem,
             'cart'               => $cart,
             'subtotal'           => $subtotal,

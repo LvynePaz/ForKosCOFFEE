@@ -9,7 +9,7 @@
  * @var string $selectedOutlet
  * @var int    $voucherCount
  */
-$userName       = $userName ?? ($_SESSION['user_name'] ?? 'Cikocut');
+$userName       = $userName ?? ($_SESSION['user_name'] ?? 'Guest');
 $outlets        = $outlets ?? [];
 $selectedOutlet = $selectedOutlet ?? 'gc';
 $voucherCount   = $voucherCount ?? 0;
@@ -47,7 +47,6 @@ $voucherCount   = $voucherCount ?? 0;
                     <a href="index.php?page=katalog" class="forkos-nav-link">Katalog Menu</a>
                     <a href="index.php?page=voucher" class="forkos-nav-link">Voucher</a>
                     <a href="index.php?page=pesanan" class="forkos-nav-link">Pesanan</a>
-                    <a href="index.php?page=kasir" class="forkos-nav-link">Kasir</a>
                 </div>
                 <?php require __DIR__ . '/partials/profile_menu.php'; ?>
             </div>
@@ -59,7 +58,7 @@ $voucherCount   = $voucherCount ?? 0;
         
         <!-- Sapaan Pengguna -->
         <div class="mb-3 mb-md-4">
-            <p class="text-muted mb-0 small">Selamat datang kembali!</p>
+            <p class="text-muted mb-0 small"><?= !empty($_SESSION['user_phone']) ? 'Selamat datang kembali!' : 'Selamat datang!' ?></p>
             <h3 class="fw-bold text-dark mb-0">Halo, <?= htmlspecialchars($userName) ?>!</h3>
         </div>
 

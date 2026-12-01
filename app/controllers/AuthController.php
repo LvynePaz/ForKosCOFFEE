@@ -22,10 +22,16 @@ class AuthController {
      */
     public function showLoginForm(string $message = ""): void {
         $otpSent = !empty($_SESSION['otp_auth']['phone']) && time() <= (int)($_SESSION['otp_auth']['expires_at'] ?? 0);
+        $notice = '';
+        if ($message === '' && !empty($_SESSION['login_notice'])) {
+            $notice = (string)$_SESSION['login_notice'];
+            unset($_SESSION['login_notice']);
+        }
 
         $this->renderView('login', [
             'title'   => 'Login - ForKos Coffee',
             'message' => $message,
+            'notice'  => $notice,
             'otpSent' => $otpSent
         ]);
     }
@@ -96,7 +102,12 @@ class AuthController {
 
         try {
             if ($this->userModel->verifyPhoneAndOtp($phone, $cleanOtp)) {
-                header("Location: index.php?page=home");
+                $redirect = $_SESSION['redirect_after_login'] ?? 'index.php?page=home';
+                unset($_SESSION['redirect_after_login'], $_SESSION['login_notice']);
+                if (!is_string($redirect) || !str_starts_with($redirect, 'index.php')) {
+                    $redirect = 'index.php?page=home';
+                }
+                header("Location: " . $redirect);
                 exit;
             }
         } catch (Throwable $e) {

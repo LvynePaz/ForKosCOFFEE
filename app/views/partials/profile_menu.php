@@ -1,7 +1,7 @@
 <?php
-$profileName = $_SESSION['user_name'] ?? 'Cikocut';
 $profilePhone = $_SESSION['user_phone'] ?? '';
 $isLoggedIn = $profilePhone !== '';
+$profileName = $isLoggedIn ? ($_SESSION['user_name'] ?? 'Pelanggan') : 'Guest';
 ?>
 <details class="profile-menu">
     <summary class="profile-trigger" aria-label="Menu akun pengguna">
@@ -21,7 +21,7 @@ $isLoggedIn = $profilePhone !== '';
                     <span>+<?= htmlspecialchars($profilePhone) ?></span>
                 </div>
             <?php else: ?>
-                <div class="profile-popover-sub">Belum verifikasi WhatsApp</div>
+                <div class="profile-popover-sub">Masuk pakai nomor WhatsApp</div>
             <?php endif; ?>
         </div>
 
@@ -35,7 +35,7 @@ $isLoggedIn = $profilePhone !== '';
         <?php else: ?>
             <a href="index.php?page=login" class="profile-menu-item" role="menuitem">
                 <i class="bi bi-whatsapp"></i>
-                <span>Masuk dengan WhatsApp</span>
+                <span>Login dengan WhatsApp</span>
             </a>
         <?php endif; ?>
     </div>

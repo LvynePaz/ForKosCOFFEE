@@ -29,7 +29,7 @@ class VoucherController {
         $outlet          = $this->outletModel->findByIdentifier($requestedOutlet);
 
         $this->renderView('voucher', [
-            'userName' => $_SESSION['user_name'] ?? 'Cikocut',
+            'userName' => $_SESSION['user_name'] ?? 'Guest',
             'vouchers' => $this->voucherModel->getActive(),
             'outletId' => $outlet['slug']
         ]);

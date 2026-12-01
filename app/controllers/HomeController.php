@@ -36,7 +36,7 @@ class HomeController {
         }
 
         $selectedOutlet = $_SESSION['selected_outlet'] ?? ($outlets[0]['slug'] ?? 'gc');
-        $userName       = $_SESSION['user_name'] ?? 'Cikocut';
+        $userName       = $_SESSION['user_name'] ?? 'Guest';
         $activeVouchers = $this->voucherModel->getActive();
 
         $this->renderView('home', [

@@ -1,5 +1,5 @@
 <?php
-$userName    = $_SESSION['user_name'] ?? 'Cikocut';
+$userName    = $_SESSION['user_name'] ?? 'Guest';
 $claimedCode = trim($_GET['claim'] ?? '');
 $outletId    = $outletId ?? 'gc';
 
