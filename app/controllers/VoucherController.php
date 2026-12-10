@@ -5,10 +5,11 @@
  * Dokumen SDD: Bab 1.4 & Bab 4.1 (Voucher & DiskonStrategy)
  */
 
+require_once dirname(__DIR__) . '/core/Controller.php';
 require_once dirname(__DIR__) . '/models/Voucher.php';
 require_once dirname(__DIR__) . '/models/Outlet.php';
 
-class VoucherController {
+class VoucherController extends Controller {
     private Voucher $voucherModel;
     private Outlet $outletModel;
 
@@ -21,9 +22,7 @@ class VoucherController {
      * Menampilkan daftar voucher dan promo aktif dari database
      */
     public function index(): void {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
+        $this->startSession();
 
         $requestedOutlet = $_GET['outlet'] ?? ($_SESSION['selected_outlet'] ?? 'gc');
         $outlet          = $this->outletModel->findByIdentifier($requestedOutlet);
@@ -33,16 +32,5 @@ class VoucherController {
             'vouchers' => $this->voucherModel->getActive(),
             'outletId' => $outlet['slug']
         ]);
-    }
-
-    private function renderView(string $viewName, array $data = []): void {
-        extract($data);
-        $fullPath = dirname(__DIR__) . '/views/' . $viewName . '.php';
-
-        if (!file_exists($fullPath)) {
-            die("File view tidak ditemukan: " . htmlspecialchars($fullPath));
-        }
-
-        require $fullPath;
     }
 }

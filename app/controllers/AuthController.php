@@ -5,16 +5,15 @@
  * Dokumen SDD: Bab 1.4 & Bab 3.2 (SEQ-001 Autentikasi Pengguna)
  */
 
+require_once dirname(__DIR__) . '/core/Controller.php';
 require_once dirname(__DIR__) . '/models/User.php';
 
-class AuthController {
+class AuthController extends Controller {
     private User $userModel;
 
     public function __construct(?User $model = null) {
         $this->userModel = $model ?? new User();
-        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
-            session_start();
-        }
+        $this->startSession();
     }
 
     /**
@@ -122,9 +121,7 @@ class AuthController {
      * Keluar dari sesi (Logout)
      */
     public function logout(): void {
-        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
-            session_start();
-        }
+        $this->startSession();
         $_SESSION = [];
         session_destroy();
         header("Location: index.php?page=login");
@@ -185,16 +182,5 @@ class AuthController {
             header('Content-Type: application/json; charset=utf-8');
         }
         echo json_encode($payload);
-    }
-
-    private function renderView(string $viewName, array $data = []): void {
-        extract($data);
-        $fullPath = dirname(__DIR__) . '/views/' . $viewName . '.php';
-
-        if (!file_exists($fullPath)) {
-            die("File view tidak ditemukan: " . htmlspecialchars($fullPath));
-        }
-
-        require $fullPath;
     }
 }

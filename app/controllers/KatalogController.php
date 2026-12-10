@@ -5,13 +5,14 @@
  * Dokumen SDD: Bab 1.4 & Bab 5.2.3 (UI-003 Katalog Menu)
  */
 
+require_once dirname(__DIR__) . '/core/Controller.php';
 require_once dirname(__DIR__) . '/models/Product.php';
 require_once dirname(__DIR__) . '/models/Outlet.php';
 require_once dirname(__DIR__) . '/models/Addon.php';
 require_once dirname(__DIR__) . '/models/Cart.php';
 require_once dirname(__DIR__) . '/models/User.php';
 
-class KatalogController {
+class KatalogController extends Controller {
     private Product $productModel;
     private Outlet $outletModel;
     private Addon $addonModel;
@@ -36,9 +37,7 @@ class KatalogController {
      * Menampilkan katalog menu kopi per outlet & menangani tambah item ke keranjang DB
      */
     public function index(): void {
-        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
-            session_start();
-        }
+        $this->startSession();
 
         $isLoggedIn      = !empty($_SESSION['user_phone']);
         $requestedOutlet = $_GET['outlet'] ?? ($_SESSION['selected_outlet'] ?? 'gc');
@@ -103,34 +102,17 @@ class KatalogController {
         }
 
         $produkList = $this->productModel->getCatalog($outletId);
-        $kategori   = $this->productModel->getCategories();
         $addons     = $this->addonModel->findAll();
 
         $this->renderView('katalog', [
             'userName'      => $_SESSION['user_name'] ?? 'Guest',
-            'outlet'        => $outletName,
             'outletName'    => $outletName,
             'outletId'      => $outletId,
-            'produk'        => $produkList,
-            'products'      => $produkList,
             'menus'         => $produkList,
-            'menuList'      => $produkList,
-            'kategori'      => $kategori,
             'addons'        => $addons,
             'replaceItemId' => $replaceItemId ? (int)$replaceItemId : 0,
             'cartCount'     => $cartCount,
             'cartTotal'     => $cartTotal
         ]);
-    }
-
-    private function renderView(string $viewName, array $data = []): void {
-        extract($data);
-        $fullPath = dirname(__DIR__) . '/views/' . $viewName . '.php';
-
-        if (!file_exists($fullPath)) {
-            die("File view tidak ditemukan: " . htmlspecialchars($fullPath));
-        }
-
-        require $fullPath;
     }
 }

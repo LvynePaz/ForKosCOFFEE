@@ -24,7 +24,6 @@ if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
 require_once __DIR__ . '/app/controllers/HomeController.php';
 require_once __DIR__ . '/app/controllers/AuthController.php';
 require_once __DIR__ . '/app/controllers/KatalogController.php';
-require_once __DIR__ . '/app/controllers/MenuController.php';
 require_once __DIR__ . '/app/controllers/OrderController.php';
 require_once __DIR__ . '/app/controllers/VoucherController.php';
 require_once __DIR__ . '/app/controllers/CheckoutController.php';
@@ -41,29 +40,6 @@ switch ($page) {
     case 'katalog':
         $controller = new KatalogController();
         $controller->index();
-        break;
-
-    case 'menu-tambah':
-        $controller = new MenuController();
-        if ($method === 'POST') {
-            $controller->store();
-        } else {
-            $controller->create();
-        }
-        break;
-
-    case 'menu-edit':
-        $controller = new MenuController();
-        if ($method === 'POST') {
-            $controller->update();
-        } else {
-            $controller->edit();
-        }
-        break;
-
-    case 'menu-hapus':
-        $controller = new MenuController();
-        $controller->delete();
         break;
 
     case 'login':
