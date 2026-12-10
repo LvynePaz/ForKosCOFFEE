@@ -5,7 +5,7 @@
  * Dokumen SDD: Bab 4.1 & Bab 4.3 (Tabel addon)
  */
 
-require_once dirname(__DIR__) . '/config/Database.php';
+require_once dirname(__DIR__) . '/core/Database.php';
 
 class Addon {
     private PDO $db;

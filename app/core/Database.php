@@ -1,7 +1,7 @@
 <?php
 /**
  * Database Connection Wrapper
- * Arsitektur: Application Tier (Database Access Layer)
+ * Arsitektur: Application Tier - Core Layer (Singleton Pattern)
  * Dokumen SDD: Bab 2.2
  */
 

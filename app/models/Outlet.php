@@ -5,7 +5,7 @@
  * Dokumen SDD: Bab 4.1 & Bab 4.3 (Tabel outlet)
  */
 
-require_once dirname(__DIR__) . '/config/Database.php';
+require_once dirname(__DIR__) . '/core/Database.php';
 
 class Outlet {
     private PDO $db;

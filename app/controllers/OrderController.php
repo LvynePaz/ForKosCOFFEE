@@ -5,6 +5,7 @@
  * Dokumen SDD: Bab 1.4 & Bab 5.2.5 (UI-005 Halaman Daftar & Detail Pelacakan Status Pesanan)
  */
 
+require_once dirname(__DIR__) . '/core/Controller.php';
 require_once dirname(__DIR__) . '/models/Order.php';
 require_once dirname(__DIR__) . '/models/Cart.php';
 require_once dirname(__DIR__) . '/models/Outlet.php';
@@ -12,7 +13,7 @@ require_once dirname(__DIR__) . '/models/Product.php';
 require_once dirname(__DIR__) . '/models/Voucher.php';
 require_once dirname(__DIR__) . '/models/User.php';
 
-class OrderController {
+class OrderController extends Controller {
     private Order $orderModel;
     private Cart $cartModel;
     private Outlet $outletModel;
@@ -40,9 +41,7 @@ class OrderController {
      * Menampilkan daftar riwayat pesanan dari database (Menu Pesanan)
      */
     public function index(): void {
-        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
-            session_start();
-        }
+        $this->startSession();
 
         $orders = !empty($_SESSION['user_phone'])
             ? $this->orderModel->getOrdersByUser($this->userModel->getActiveUserId())
@@ -58,9 +57,7 @@ class OrderController {
      * Memproses checkout ke database (POST) dan menampilkan detail pelacakan QR (UI-005)
      */
     public function tracking(): void {
-        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
-            session_start();
-        }
+        $this->startSession();
 
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             if (empty($_SESSION['user_phone'])) {
@@ -111,7 +108,7 @@ class OrderController {
                 $orderItems,
                 $voucher,
                 $payment,
-                2000
+                0
             );
 
             $_SESSION['active_order'] = $createdOrder;
@@ -140,7 +137,7 @@ class OrderController {
         if ($isLoggedIn) {
             $userId = $this->userModel->getActiveUserId();
             $order  = $requestedId !== ''
-                ? $this->orderModel->findByCodeOrId($requestedId)
+                ? $this->orderModel->findByCodeOrId($requestedId, $userId)
                 : $this->orderModel->getLatestOrderByUser($userId);
         }
 
@@ -164,16 +161,5 @@ class OrderController {
             'userName' => $_SESSION['user_name'] ?? 'Guest',
             'order'    => $order
         ]);
-    }
-
-    private function renderView(string $viewName, array $data = []): void {
-        extract($data);
-        $fullPath = dirname(__DIR__) . '/views/' . $viewName . '.php';
-
-        if (!file_exists($fullPath)) {
-            die("File view tidak ditemukan: " . htmlspecialchars($fullPath));
-        }
-
-        require $fullPath;
     }
 }

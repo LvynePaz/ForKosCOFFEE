@@ -5,7 +5,7 @@
  * Dokumen SDD: Bab 2.2, Bab 4.1, & Bab 4.3 (Tabel voucher)
  */
 
-require_once dirname(__DIR__) . '/config/Database.php';
+require_once dirname(__DIR__) . '/core/Database.php';
 require_once dirname(__DIR__) . '/strategies/DiskonStrategy.php';
 
 class Voucher {
@@ -35,7 +35,7 @@ class Voucher {
             'badge'      => $diskonText . ' OFF',
             'tipe'       => $tipe,
             'nilai'      => (int)$nilai,
-            'minimum'    => (int)($row['min_belanja'] ?? 0),
+            'minimum'    => (int)($row['minimal_belanja'] ?? 0),
             'status'     => ((int)$row['status_aktif'] === 1) ? 'Aktif' : 'Nonaktif'
         ];
     }
@@ -45,7 +45,7 @@ class Voucher {
      */
     public function getActive(): array {
         $stmt = $this->db->query(
-            "SELECT id_voucher, id_kasir, kode_voucher, judul, deskripsi, tipe_diskon, nilai_diskon, min_belanja, status_aktif 
+            "SELECT id_voucher, kode_voucher, judul, deskripsi, tipe_diskon, minimal_belanja, nilai_diskon, status_aktif 
              FROM voucher 
              WHERE status_aktif = 1 
              ORDER BY id_voucher ASC"
@@ -65,7 +65,7 @@ class Voucher {
         }
 
         $stmt = $this->db->prepare(
-            "SELECT id_voucher, id_kasir, kode_voucher, judul, deskripsi, tipe_diskon, nilai_diskon, min_belanja, status_aktif 
+            "SELECT id_voucher, kode_voucher, judul, deskripsi, tipe_diskon, minimal_belanja, nilai_diskon, status_aktif 
              FROM voucher 
              WHERE LOWER(kode_voucher) = LOWER(:kode) AND status_aktif = 1 
              LIMIT 1"

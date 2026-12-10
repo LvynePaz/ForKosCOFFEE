@@ -5,13 +5,16 @@
  * Dokumen SDD: Bab 2.2, Bab 4.1, & Bab 4.3 (Tabel pesanan, detail_pesanan, pembayaran)
  */
 
-require_once dirname(__DIR__) . '/config/Database.php';
+require_once dirname(__DIR__) . '/core/Database.php';
 require_once __DIR__ . '/Voucher.php';
 require_once __DIR__ . '/Product.php';
+require_once __DIR__ . '/Addon.php';
 require_once __DIR__ . '/Cart.php';
 
 class Order {
-    private const DEFAULT_KUSTOMISASI = 'Reguler, Gula Normal, Tanpa topping';
+    private const DEFAULT_KUSTOMISASI     = 'Reguler, Gula Normal, Tanpa topping';
+    private const READY_AFTER_SECONDS     = 60;  // 1 menit: Sedang Dibuat -> Siap Diambil
+    private const COMPLETED_AFTER_SECONDS = 180; // 3 menit: Siap Diambil -> Selesai
 
     private PDO $db;
 
@@ -28,46 +31,44 @@ class Order {
         array $items,
         ?array $voucher,
         string $paymentMethod,
-        int $serviceFee = 2000
+        int $serviceFee = 0
     ): array {
         if (empty($items)) {
             throw new InvalidArgumentException('Keranjang pesanan tidak boleh kosong.');
         }
 
         $productModel = new Product($this->db);
+        $addonModel   = new Addon($this->db);
         $voucherModel = new Voucher($this->db);
 
-        // Hitung ulang harga asli dari database agar aman dari manipulasi client
+        // Hitung ulang harga asli produk & add-on dari database agar aman dari manipulasi client
         $verifiedItems = [];
         $subtotal = 0;
 
         foreach ($items as $it) {
             $idProduk = (int)($it['id_produk'] ?? $it['id'] ?? 0);
+            $rawAddon = !empty($it['id_addon']) ? (int)$it['id_addon'] : null;
             $qty      = max(1, (int)($it['quantity'] ?? 1));
-            $addonId  = !empty($it['id_addon']) ? (int)$it['id_addon'] : null;
-            $kust     = (string)($it['kustomisasi'] ?? self::DEFAULT_KUSTOMISASI);
+            $kust     = trim((string)($it['kustomisasi'] ?? ''));
 
-            $prod        = $productModel->findById($idProduk);
-            $hargaSatuan = $prod ? (int)$prod['harga'] : (int)($it['harga'] ?? 25000);
-            $namaProduk  = $prod ? $prod['nama'] : (string)($it['nama'] ?? 'Menu Kopi');
+            $prod       = $productModel->findById($idProduk);
+            $addon      = ($rawAddon !== null && $rawAddon > 0) ? $addonModel->findById($rawAddon) : null;
+            $idAddon    = $addon ? (int)$addon['id_addon'] : null;
+            $hargaAddon = $addon ? (int)$addon['harga_tambahan'] : 0;
 
-            if ($addonId !== null) {
-                $stmtAddon = $this->db->prepare("SELECT nama_addon, harga_tambahan FROM addon WHERE id_addon = :aid LIMIT 1");
-                $stmtAddon->execute([':aid' => $addonId]);
-                $addonRow = $stmtAddon->fetch();
-                if ($addonRow) {
-                    $hargaSatuan += (int)$addonRow['harga_tambahan'];
-                } else {
-                    $addonId = null;
-                }
+            $hargaSatuan = $prod
+                ? ((int)$prod['harga'] + $hargaAddon)
+                : (int)($it['harga'] ?? 25000);
+            $namaProduk = $prod ? $prod['nama'] : (string)($it['nama'] ?? 'Menu Kopi');
+            if ($kust === '') {
+                $kust = $addon ? (string)$addon['nama_addon'] : self::DEFAULT_KUSTOMISASI;
             }
-
-            $itemSub     = $hargaSatuan * $qty;
-            $subtotal   += $itemSub;
+            $itemSub   = $hargaSatuan * $qty;
+            $subtotal += $itemSub;
 
             $verifiedItems[] = [
                 'id_produk'   => $prod ? $prod['id_produk'] : 1,
-                'id_addon'    => $addonId,
+                'id_addon'    => $idAddon,
                 'nama'        => $namaProduk,
                 'quantity'    => $qty,
                 'harga'       => $hargaSatuan,
@@ -88,7 +89,6 @@ class Order {
         $totalHarga      = max(0, $subtotal + $serviceFee - $discount);
         $kodePesanan     = 'FKS-' . date('ymd') . '-' . random_int(1000, 9999);
         $kodePengambilan = 'A ' . random_int(100, 999);
-        $kasirId         = $this->getDefaultKasirId();
         $allowedPayments = ['qris', 'ewallet', 'transfer'];
         $cleanPayment    = in_array(strtolower($paymentMethod), $allowedPayments, true) ? strtolower($paymentMethod) : 'qris';
 
@@ -97,17 +97,16 @@ class Order {
         try {
             // 1. Insert ke tabel `pesanan`
             $stmtOrder = $this->db->prepare(
-                "INSERT INTO pesanan 
-                    (kode_pesanan, id_pengguna, id_outlet, id_voucher, id_kasir, subtotal, biaya_layanan, diskon, total_harga, status_pesanan, kode_pengambilan)
-                 VALUES 
-                    (:kode, :uid, :oid, :vid, :kid, :sub, :fee, :disc, :tot, 'Sedang Dibuat', :pickup)"
+                "INSERT INTO pesanan
+                    (kode_pesanan, id_pengguna, id_outlet, id_voucher, subtotal, biaya_layanan, diskon, total_harga, status_pesanan, kode_pengambilan)
+                 VALUES
+                    (:kode, :uid, :oid, :vid, :sub, :fee, :disc, :tot, 'Sedang Dibuat', :pickup)"
             );
             $stmtOrder->execute([
                 ':kode'   => $kodePesanan,
                 ':uid'    => $userId,
                 ':oid'    => $outletId,
                 ':vid'    => $idVoucher,
-                ':kid'    => $kasirId,
                 ':sub'    => $subtotal,
                 ':fee'    => $serviceFee,
                 ':disc'   => $discount,
@@ -119,13 +118,13 @@ class Order {
             // 2. Insert ke tabel `detail_pesanan`
             $stmtDetail = $this->db->prepare(
                 "INSERT INTO detail_pesanan (id_pesanan, id_produk, id_addon, kuantitas, subtotal, kustomisasi)
-                 VALUES (:pid_order, :pid_prod, :aid, :qty, :sub, :kust)"
+                 VALUES (:pid_order, :pid_prod, :pid_addon, :qty, :sub, :kust)"
             );
             foreach ($verifiedItems as $vi) {
                 $stmtDetail->execute([
                     ':pid_order' => $pesananId,
                     ':pid_prod'  => $vi['id_produk'],
-                    ':aid'       => $vi['id_addon'],
+                    ':pid_addon' => $vi['id_addon'],
                     ':qty'       => $vi['quantity'],
                     ':sub'       => $vi['subtotal'],
                     ':kust'      => $vi['kustomisasi']
@@ -148,7 +147,7 @@ class Order {
 
             $this->db->commit();
 
-            return $this->findByCodeOrId((string)$pesananId) ?? [];
+            return $this->findByCodeOrId((string)$pesananId, $userId) ?? [];
         } catch (Throwable $e) {
             if ($this->db->inTransaction()) {
                 $this->db->rollBack();
@@ -161,7 +160,8 @@ class Order {
      * Mengambil daftar riwayat pesanan milik pengguna
      */
     public function getOrdersByUser(int $userId): array {
-        $sql = "SELECT p.*, o.nama_outlet, o.slug AS outlet_slug,
+        $sql = "SELECT p.*, TIMESTAMPDIFF(SECOND, p.created_at, NOW()) AS elapsed_seconds,
+                       o.nama_outlet, o.slug AS outlet_slug,
                        v.kode_voucher, pb.metode_pembayaran, pb.status_pembayaran
                 FROM pesanan p
                 JOIN outlet o ON o.id_outlet = p.id_outlet
@@ -178,23 +178,32 @@ class Order {
     }
 
     /**
-     * Mencari satu pesanan berdasarkan kode_pesanan ('FKS-...') atau id_pesanan (int)
+     * Mencari satu pesanan berdasarkan kode_pesanan ('FKS-...') atau id_pesanan (int),
+     * dengan opsi filter pemilik pesanan (`$userId`) untuk keamanan akses.
      */
-    public function findByCodeOrId(string $identifier): ?array {
-        $sql = "SELECT p.*, o.nama_outlet, o.slug AS outlet_slug,
+    public function findByCodeOrId(string $identifier, ?int $userId = null): ?array {
+        $sql = "SELECT p.*, TIMESTAMPDIFF(SECOND, p.created_at, NOW()) AS elapsed_seconds,
+                       o.nama_outlet, o.slug AS outlet_slug,
                        v.kode_voucher, pb.metode_pembayaran, pb.status_pembayaran
                 FROM pesanan p
                 JOIN outlet o ON o.id_outlet = p.id_outlet
                 LEFT JOIN voucher v ON v.id_voucher = p.id_voucher
                 LEFT JOIN pembayaran pb ON pb.id_pesanan = p.id_pesanan
-                WHERE p.kode_pesanan = :kode OR p.id_pesanan = :id
-                LIMIT 1";
-
-        $stmt = $this->db->prepare($sql);
-        $stmt->execute([
+                WHERE (p.kode_pesanan = :kode OR p.id_pesanan = :id)";
+        $params = [
             ':kode' => $identifier,
             ':id'   => ctype_digit($identifier) ? (int)$identifier : -1
-        ]);
+        ];
+
+        if ($userId !== null) {
+            $sql .= " AND p.id_pengguna = :uid";
+            $params[':uid'] = $userId;
+        }
+
+        $sql .= " LIMIT 1";
+
+        $stmt = $this->db->prepare($sql);
+        $stmt->execute($params);
         $row = $stmt->fetch();
 
         return $row ? $this->hydrateOrder($row) : null;
@@ -204,7 +213,8 @@ class Order {
      * Mengambil pesanan terbaru milik pengguna
      */
     public function getLatestOrderByUser(int $userId): ?array {
-        $sql = "SELECT p.*, o.nama_outlet, o.slug AS outlet_slug,
+        $sql = "SELECT p.*, TIMESTAMPDIFF(SECOND, p.created_at, NOW()) AS elapsed_seconds,
+                       o.nama_outlet, o.slug AS outlet_slug,
                        v.kode_voucher, pb.metode_pembayaran, pb.status_pembayaran
                 FROM pesanan p
                 JOIN outlet o ON o.id_outlet = p.id_outlet
@@ -222,15 +232,59 @@ class Order {
     }
 
     /**
+     * Menentukan progres status pesanan otomatis sesuai SDD Bab 3.1 (ACT-003):
+     * 0-59 detik: Sedang Dibuat -> 60-179 detik: Siap Diambil -> >=180 detik: Selesai
+     */
+    public function resolveAutoStatus(string $currentStatus, int $elapsedSeconds): array {
+        $normalized = strtolower(trim($currentStatus));
+        if ($normalized === 'dibatalkan') {
+            return [
+                'status'   => 'Dibatalkan',
+                'estimasi' => 'Pesanan dibatalkan'
+            ];
+        }
+
+        if ($normalized === 'selesai' || $elapsedSeconds >= self::COMPLETED_AFTER_SECONDS) {
+            return [
+                'status'   => 'Selesai',
+                'estimasi' => 'Pesanan telah selesai diambil'
+            ];
+        }
+
+        if ($elapsedSeconds >= self::READY_AFTER_SECONDS) {
+            return [
+                'status'   => 'Siap Diambil',
+                'estimasi' => 'Pesanan siap diambil di konter outlet'
+            ];
+        }
+
+        return [
+            'status'   => 'Sedang Dibuat',
+            'estimasi' => 'Barista sedang meracik pesananmu'
+        ];
+    }
+
+    /**
      * Melengkapi row pesanan dengan detail item dari `detail_pesanan`
+     * sekaligus menyinkronkan progres status otomatis ke tabel `pesanan`.
      */
     private function hydrateOrder(array $row): array {
+        $elapsedSeconds = max(0, (int)($row['elapsed_seconds'] ?? 0));
+        $currentStatus  = (string)($row['status_pesanan'] ?? 'Sedang Dibuat');
+        $resolved       = $this->resolveAutoStatus($currentStatus, $elapsedSeconds);
+
+        if ($resolved['status'] !== $currentStatus) {
+            $upd = $this->db->prepare("UPDATE pesanan SET status_pesanan = :status WHERE id_pesanan = :id");
+            $upd->execute([
+                ':status' => $resolved['status'],
+                ':id'     => (int)$row['id_pesanan']
+            ]);
+        }
         $stmtItems = $this->db->prepare(
             "SELECT dp.id_detail, dp.id_produk, dp.id_addon, dp.kuantitas, dp.subtotal, dp.kustomisasi,
-                    pr.nama_produk, pr.harga AS harga_produk, a.nama_addon, a.harga_tambahan
+                    pr.nama_produk, pr.harga AS harga_produk
              FROM detail_pesanan dp
              JOIN produk pr ON pr.id_produk = dp.id_produk
-             LEFT JOIN addon a ON a.id_addon = dp.id_addon
              WHERE dp.id_pesanan = :pid
              ORDER BY dp.id_detail ASC"
         );
@@ -243,11 +297,12 @@ class Order {
             $unitPrice = (int)round(((float)$ri['subtotal']) / $qty);
             $items[]   = [
                 'id'          => (int)$ri['id_produk'],
+                'id_addon'    => !empty($ri['id_addon']) ? (int)$ri['id_addon'] : null,
                 'nama'        => $ri['nama_produk'],
                 'quantity'    => $qty,
                 'harga'       => $unitPrice,
                 'subtotal'    => (int)$ri['subtotal'],
-                'kustomisasi' => $ri['kustomisasi'] ?: ($ri['nama_addon'] ?: self::DEFAULT_KUSTOMISASI)
+                'kustomisasi' => $ri['kustomisasi'] ?: self::DEFAULT_KUSTOMISASI
             ];
         }
 
@@ -264,8 +319,8 @@ class Order {
             'id_pesanan'        => $row['kode_pesanan'] ?: ('FKS-' . $row['id_pesanan']),
             'outlet'            => $row['nama_outlet'],
             'outlet_id'         => $row['outlet_slug'] ?: (string)$row['id_outlet'],
-            'status'            => $row['status_pesanan'],
-            'estimasi'          => 'Barista sedang meracik pesananmu',
+            'status'            => $resolved['status'],
+            'estimasi'          => $resolved['estimasi'],
             'pick_up_code'      => $row['kode_pengambilan'],
             'items'             => $items,
             'item_id'           => $firstItem['id'],
@@ -273,7 +328,7 @@ class Order {
             'kuantitas'         => $firstItem['quantity'],
             'kustomisasi'       => $firstItem['kustomisasi'],
             'subtotal'          => (int)($row['subtotal'] ?? 0),
-            'biaya_layanan'     => (int)($row['biaya_layanan'] ?? 2000),
+            'biaya_layanan'     => (int)($row['biaya_layanan'] ?? 0),
             'diskon_voucher'    => (int)($row['diskon'] ?? 0),
             'voucher'           => $row['kode_voucher'] ?? null,
             'total_harga'       => (int)$row['total_harga'],
@@ -281,19 +336,5 @@ class Order {
             'status_pembayaran' => $row['status_pembayaran'] ?? 'Success',
             'created_at'        => $row['created_at']
         ];
-    }
-
-    /**
-     * Mengambil ID kasir default dari tabel `kasir`
-     */
-    private function getDefaultKasirId(): int {
-        $stmt = $this->db->query("SELECT id_kasir FROM kasir ORDER BY id_kasir ASC LIMIT 1");
-        $id   = $stmt->fetchColumn();
-        if ($id) {
-            return (int)$id;
-        }
-
-        $this->db->exec("INSERT INTO kasir (nama) VALUES ('Barista Utama')");
-        return (int)$this->db->lastInsertId();
     }
 }

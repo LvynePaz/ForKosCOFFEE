@@ -5,16 +5,15 @@
  * Dokumen SDD: Bab 1.4 & Bab 5.2.2 (UI-002 Halaman Utama)
  */
 
+require_once dirname(__DIR__) . '/core/Controller.php';
 require_once dirname(__DIR__) . '/models/Outlet.php';
 
-class HomeController {
+class HomeController extends Controller {
     private Outlet $outletModel;
 
     public function __construct(?Outlet $outlet = null) {
         $this->outletModel = $outlet ?? new Outlet();
-        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
-            session_start();
-        }
+        $this->startSession();
     }
 
     /**
@@ -40,16 +39,5 @@ class HomeController {
             'outlets'        => $outlets,
             'selectedOutlet' => $selectedOutlet
         ]);
-    }
-
-    private function renderView(string $viewName, array $data = []): void {
-        extract($data);
-        $fullPath = dirname(__DIR__) . '/views/' . $viewName . '.php';
-
-        if (!file_exists($fullPath)) {
-            die("File view tidak ditemukan: " . htmlspecialchars($fullPath));
-        }
-
-        require $fullPath;
     }
 }

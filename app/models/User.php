@@ -5,7 +5,7 @@
  * Dokumen SDD: Bab 4.1 & Bab 4.3 (Tabel pengguna)
  */
 
-require_once dirname(__DIR__) . '/config/Database.php';
+require_once dirname(__DIR__) . '/core/Database.php';
 
 class User {
     private PDO $db;
@@ -66,7 +66,7 @@ class User {
         $withZero  = '0' . $without62;       // 0812xxx
 
         $stmt = $this->db->prepare(
-            "SELECT id_pengguna, nama, email, no_telepon 
+            "SELECT id_pengguna, nama, no_telepon 
              FROM pengguna 
              WHERE no_telepon = :p1 OR no_telepon = :p2 OR no_telepon = :p3
              LIMIT 1"
@@ -82,25 +82,20 @@ class User {
             return $user;
         }
 
-        $defaultName  = 'Pelanggan ' . substr($normalized, -4);
-        $defaultEmail = 'user_' . $normalized . '@forkos.local';
-        $defaultPass  = password_hash('otp_login_' . $normalized, PASSWORD_DEFAULT);
+        $defaultName = 'Pelanggan ' . substr($normalized, -4);
 
         $insert = $this->db->prepare(
-            "INSERT INTO pengguna (nama, email, password, no_telepon) 
-             VALUES (:nama, :email, :password, :no_telepon)"
+            "INSERT INTO pengguna (nama, no_telepon) 
+             VALUES (:nama, :no_telepon)"
         );
         $insert->execute([
             ':nama'       => $defaultName,
-            ':email'      => $defaultEmail,
-            ':password'   => $defaultPass,
             ':no_telepon' => $normalized
         ]);
 
         return [
             'id_pengguna' => (int)$this->db->lastInsertId(),
             'nama'        => $defaultName,
-            'email'       => $defaultEmail,
             'no_telepon'  => $normalized
         ];
     }
@@ -174,24 +169,5 @@ class User {
         $created = $this->findOrCreateByPhone('6281234567890');
         $_SESSION['user_id'] = (int)$created['id_pengguna'];
         return (int)$created['id_pengguna'];
-    }
-
-    /**
-     * Mengambil profil pengguna saat ini dari sesi
-     */
-    public static function getCurrentUser(): ?array {
-        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
-            session_start();
-        }
-
-        if (empty($_SESSION['user_phone'])) {
-            return null;
-        }
-
-        return [
-            'id'    => (int)($_SESSION['user_id'] ?? 1),
-            'name'  => $_SESSION['user_name'] ?? 'Guest',
-            'phone' => $_SESSION['user_phone']
-        ];
     }
 }
