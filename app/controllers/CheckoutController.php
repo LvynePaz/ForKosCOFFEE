@@ -5,13 +5,14 @@
  * Dokumen SDD: Bab 5.2.4 (UI-004 Halaman Keranjang & Checkout)
  */
 
+require_once dirname(__DIR__) . '/core/Controller.php';
 require_once dirname(__DIR__) . '/models/Product.php';
 require_once dirname(__DIR__) . '/models/Voucher.php';
 require_once dirname(__DIR__) . '/models/Outlet.php';
 require_once dirname(__DIR__) . '/models/Cart.php';
 require_once dirname(__DIR__) . '/models/User.php';
 
-class CheckoutController {
+class CheckoutController extends Controller {
     private Product $productModel;
     private Voucher $voucherModel;
     private Outlet $outletModel;
@@ -33,14 +34,13 @@ class CheckoutController {
     }
 
     public function index(): void {
-        if (session_status() === PHP_SESSION_NONE) {
-            session_start();
-        }
+        $this->startSession();
 
         $requestedOutlet = $_GET['outlet'] ?? ($_SESSION['selected_outlet'] ?? 'gc');
         if (empty($_SESSION['user_phone'])) {
             $redirectUrl = 'index.php?page=checkout&outlet=' . urlencode((string)$requestedOutlet)
-                . (isset($_GET['id']) ? '&id=' . urlencode((string)$_GET['id']) : '');
+                . (isset($_GET['id']) ? '&id=' . urlencode((string)$_GET['id']) : '')
+                . (isset($_GET['voucher']) ? '&voucher=' . urlencode((string)$_GET['voucher']) : '');
             $_SESSION['redirect_after_login'] = $redirectUrl;
             $_SESSION['login_notice'] = 'Silakan login dengan nomor WhatsApp terlebih dahulu untuk melanjutkan pesanan.';
             header('Location: index.php?page=login');
@@ -115,7 +115,7 @@ class CheckoutController {
             }
         }
 
-        $serviceFee = !empty($cart) ? 2000 : 0;
+        $serviceFee = 0;
         $discount   = $selectedVoucher !== null
             ? $this->voucherModel->calculateDiscount($selectedVoucher, $subtotal)
             : 0;
@@ -130,7 +130,12 @@ class CheckoutController {
             $voucherMessageType = 'warning';
         }
 
-        $firstItem = !empty($cart) ? reset($cart) : ['id' => 1, 'nama' => 'Caramel Macchiato', 'harga' => 28000];
+        if (!empty($cart)) {
+            $firstItem = reset($cart);
+        } else {
+            $outletCatalog = $this->productModel->getCatalog($outletId);
+            $firstItem     = $outletCatalog[0] ?? ['id' => 1, 'nama' => 'Caramel Macchiato', 'harga' => 28000];
+        }
 
         $this->renderView('checkout', [
             'userName'           => $_SESSION['user_name'] ?? 'Guest',
@@ -146,16 +151,5 @@ class CheckoutController {
             'outlet'             => $outlet['nama_outlet'],
             'outletId'           => $outletId
         ]);
-    }
-
-    private function renderView(string $viewName, array $data = []): void {
-        extract($data);
-        $fullPath = dirname(__DIR__) . '/views/' . $viewName . '.php';
-
-        if (!file_exists($fullPath)) {
-            die("File view tidak ditemukan: " . htmlspecialchars($fullPath));
-        }
-
-        require $fullPath;
     }
 }
