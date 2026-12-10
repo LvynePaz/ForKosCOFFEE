@@ -53,8 +53,8 @@ INSERT INTO produk (id_produk, id_outlet, nama_produk, kategori, deskripsi, harg
 
 -- 5. Data Add-on / Opsi Kustomisasi
 INSERT INTO addon (id_addon, nama_addon, harga_tambahan) VALUES 
-(1, 'Reguler • Gula Normal • Tanpa topping', 0),
-(2, 'Less Ice • Less Sugar', 0),
+(1, 'Reguler, Gula Normal, Tanpa topping', 0),
+(2, 'Less Ice, Less Sugar', 0),
 (3, 'Extra Espresso Shot', 5000),
 (4, 'Oat Milk Upgrade', 6000),
 (5, 'Caramel Drizzle Topping', 4000);

@@ -10,7 +10,7 @@ require_once __DIR__ . '/Product.php';
 require_once __DIR__ . '/Addon.php';
 
 class Cart {
-    private const DEFAULT_KUSTOMISASI = 'Reguler • Gula Normal • Tanpa topping';
+    private const DEFAULT_KUSTOMISASI = 'Reguler, Gula Normal, Tanpa topping';
 
     private PDO $db;
     private Product $productModel;

@@ -394,7 +394,7 @@ $total = max(0, $subtotal - $discount);
                             $cNama  = (string)($cItem['nama'] ?? 'Menu Kopi');
                             $cHarga = (int)($cItem['harga'] ?? 0);
                             $cQty   = max(1, (int)($cItem['quantity'] ?? 1));
-                            $cKust  = (string)($cItem['kustomisasi'] ?? 'Reguler • Gula Normal');
+                            $cKust  = str_replace([' • ', '•'], ', ', (string)($cItem['kustomisasi'] ?? 'Reguler, Gula Normal'));
                         ?>
                         <div class="order-card mb-2">
                             <div class="order-image" aria-hidden="true">
@@ -419,7 +419,7 @@ $total = max(0, $subtotal - $discount);
                         </div>
                         <div class="order-info">
                             <h3 class="order-name"><?= htmlspecialchars($itemNama) ?></h3>
-                            <p class="order-customization">Reguler &bull; Gula Normal<br>Tanpa topping</p>
+                            <p class="order-customization">Reguler, Gula Normal<br>Tanpa topping</p>
                             <a class="edit-item" href="index.php?page=katalog&amp;outlet=<?= urlencode($outletId) ?>">Ubah Item</a>
                         </div>
                         <div class="quantity-control" aria-label="Jumlah item">
@@ -439,7 +439,7 @@ $total = max(0, $subtotal - $discount);
                             <?php if ($selectedVoucher !== null): ?>
                                 <?= htmlspecialchars($selectedVoucher['kode'] ?? '') ?>
                                 <?php if ($discount > 0): ?>
-                                    &bull; Potongan Rp<?= number_format($discount, 0, ',', '.') ?>
+                                    - Potongan Rp<?= number_format($discount, 0, ',', '.') ?>
                                 <?php endif; ?>
                             <?php else: ?>
                                 Pilih voucher dari halaman Voucher
