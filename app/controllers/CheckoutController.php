@@ -57,7 +57,7 @@ class CheckoutController {
         // Jika user membuka checkout langsung lewat query ?id=X dan keranjang masih kosong
         $singleId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
         if ($singleId && empty($cart)) {
-            $this->cartModel->addItem($userId, (int)$singleId, null, 1);
+            $this->cartModel->addItem($userId, (int)$singleId, 1);
             $cart = $this->cartModel->getItems($userId);
         }
 

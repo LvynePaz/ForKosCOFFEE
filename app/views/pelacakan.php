@@ -25,12 +25,6 @@ $totalPrice = (int)($order['total_harga'] ?? 30000);
 $waktuOrder = !empty($order['created_at'])
     ? date('H.i', strtotime($order['created_at']))
     : date('H.i');
-$statusSteps = ['Pesanan Diterima', 'Sedang Dibuat', 'Siap Diambil', 'Selesai'];
-$currentStatus = (string)($order['status'] ?? 'Pesanan Diterima');
-$currentStepIdx = array_search($currentStatus, $statusSteps, true);
-if ($currentStepIdx === false) {
-    $currentStepIdx = 1;
-}
 $qrContent = $orderId . '|' . preg_replace('/\s+/', '', (string)$pickupCode);
 ?>
 <!DOCTYPE html>
@@ -418,37 +412,35 @@ $qrContent = $orderId . '|' . preg_replace('/\s+/', '', (string)$pickupCode);
                                 </div>
                             </div>
 
-                            <?php
-                                $stepDescs = [
-                                    $waktuOrder,
-                                    'Barista sedang meracik pesananmu',
-                                    'Pesanan siap diambil di outlet',
-                                    'Pesanan telah selesai diambil'
-                                ];
-                            ?>
                             <ul class="tracking-stepper">
-                                <?php foreach ($statusSteps as $idx => $label): ?>
-                                    <?php
-                                        if ($idx < $currentStepIdx || ($currentStepIdx === 3 && $idx === 3)) {
-                                            $cls  = 'done';
-                                            $icon = '<i class="bi bi-check-lg"></i>';
-                                        } elseif ($idx === $currentStepIdx) {
-                                            $cls  = 'active';
-                                            $icon = (string)($idx + 1);
-                                        } else {
-                                            $cls  = 'pending';
-                                            $icon = (string)($idx + 1);
-                                        }
-                                        $desc = ($idx <= $currentStepIdx) ? $stepDescs[$idx] : '—';
-                                    ?>
-                                    <li class="tracking-step <?= $cls ?>">
-                                        <div class="step-circle"><?= $icon ?></div>
-                                        <div>
-                                            <p class="step-title"><?= htmlspecialchars($label) ?></p>
-                                            <p class="step-desc"><?= htmlspecialchars($desc) ?></p>
-                                        </div>
-                                    </li>
-                                <?php endforeach; ?>
+                                <li class="tracking-step done">
+                                    <div class="step-circle"><i class="bi bi-check-lg"></i></div>
+                                    <div>
+                                        <p class="step-title">Pesanan Diterima</p>
+                                        <p class="step-desc"><?= htmlspecialchars($waktuOrder) ?></p>
+                                    </div>
+                                </li>
+                                <li class="tracking-step active">
+                                    <div class="step-circle">2</div>
+                                    <div>
+                                        <p class="step-title">Sedang Dibuat</p>
+                                        <p class="step-desc">Barista sedang meracik pesananmu</p>
+                                    </div>
+                                </li>
+                                <li class="tracking-step pending">
+                                    <div class="step-circle">3</div>
+                                    <div>
+                                        <p class="step-title">Siap Diambil</p>
+                                        <p class="step-desc">&mdash;</p>
+                                    </div>
+                                </li>
+                                <li class="tracking-step pending">
+                                    <div class="step-circle">4</div>
+                                    <div>
+                                        <p class="step-title">Selesai</p>
+                                        <p class="step-desc">&mdash;</p>
+                                    </div>
+                                </li>
                             </ul>
                         </div>
                     </div>

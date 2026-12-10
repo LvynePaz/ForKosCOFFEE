@@ -6,16 +6,13 @@
  */
 
 require_once dirname(__DIR__) . '/models/Outlet.php';
-require_once dirname(__DIR__) . '/models/Voucher.php';
 
 class HomeController {
     private Outlet $outletModel;
-    private Voucher $voucherModel;
 
-    public function __construct(?Outlet $outlet = null, ?Voucher $voucher = null) {
-        $this->outletModel  = $outlet ?? new Outlet();
-        $this->voucherModel = $voucher ?? new Voucher();
-        if (session_status() === PHP_SESSION_NONE) {
+    public function __construct(?Outlet $outlet = null) {
+        $this->outletModel = $outlet ?? new Outlet();
+        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
             session_start();
         }
     }
@@ -37,13 +34,11 @@ class HomeController {
 
         $selectedOutlet = $_SESSION['selected_outlet'] ?? ($outlets[0]['slug'] ?? 'gc');
         $userName       = $_SESSION['user_name'] ?? 'Guest';
-        $activeVouchers = $this->voucherModel->getActive();
 
         $this->renderView('home', [
             'userName'       => $userName,
             'outlets'        => $outlets,
-            'selectedOutlet' => $selectedOutlet,
-            'voucherCount'   => count($activeVouchers)
+            'selectedOutlet' => $selectedOutlet
         ]);
     }
 
