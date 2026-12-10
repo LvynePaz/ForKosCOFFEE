@@ -7,21 +7,16 @@
 
 require_once dirname(__DIR__) . '/config/Database.php';
 require_once __DIR__ . '/Product.php';
-require_once __DIR__ . '/Addon.php';
 
 class Cart {
+    private const DEFAULT_KUSTOMISASI = 'Reguler • Gula Normal • Tanpa topping';
+
     private PDO $db;
     private Product $productModel;
-    private Addon $addonModel;
 
-    public function __construct(
-        ?PDO $dbConnection = null,
-        ?Product $productModel = null,
-        ?Addon $addonModel = null
-    ) {
+    public function __construct(?PDO $dbConnection = null, ?Product $productModel = null) {
         $this->db           = $dbConnection ?? Database::getConnection();
         $this->productModel = $productModel ?? new Product($this->db);
-        $this->addonModel   = $addonModel ?? new Addon($this->db);
     }
 
     /**
@@ -47,12 +42,10 @@ class Cart {
     public function getItems(int $userId): array {
         $cartId = $this->getOrCreateCartId($userId);
 
-        $sql = "SELECT ik.id_item, ik.id_produk, ik.id_addon, ik.kuantitas, ik.subtotal, ik.kustomisasi,
-                       p.nama_produk, p.harga AS harga_produk, p.kategori, p.id_outlet,
-                       a.nama_addon, a.harga_tambahan
+        $sql = "SELECT ik.id_item, ik.id_produk, ik.kuantitas, ik.subtotal, ik.kustomisasi,
+                       p.nama_produk, p.harga AS harga_produk, p.kategori, p.id_outlet
                 FROM item_keranjang ik
                 JOIN produk p ON p.id_produk = ik.id_produk
-                LEFT JOIN addon a ON a.id_addon = ik.id_addon
                 WHERE ik.id_keranjang = :cid
                 ORDER BY ik.id_item ASC";
 
@@ -62,7 +55,7 @@ class Cart {
 
         $items = [];
         foreach ($rows as $r) {
-            $unitPrice = (int)$r['harga_produk'] + (int)($r['harga_tambahan'] ?? 0);
+            $unitPrice = (int)$r['harga_produk'];
             $qty       = max(1, (int)$r['kuantitas']);
             $itemId    = (int)$r['id_item'];
 
@@ -70,7 +63,6 @@ class Cart {
                 'id'          => $itemId,
                 'id_item'     => $itemId,
                 'id_produk'   => (int)$r['id_produk'],
-                'id_addon'    => $r['id_addon'] !== null ? (int)$r['id_addon'] : null,
                 'id_outlet'   => (int)$r['id_outlet'],
                 'nama'        => $r['nama_produk'],
                 'harga'       => $unitPrice,
@@ -78,7 +70,7 @@ class Cart {
                 'gambar'      => 'assets/img/kopi.png',
                 'quantity'    => $qty,
                 'subtotal'    => $unitPrice * $qty,
-                'kustomisasi' => $r['kustomisasi'] ?: ($r['nama_addon'] ?: 'Reguler • Gula Normal • Tanpa topping')
+                'kustomisasi' => $r['kustomisasi'] ?: self::DEFAULT_KUSTOMISASI
             ];
         }
 
@@ -91,49 +83,25 @@ class Cart {
     }
 
     /**
-     * Menambahkan item ke tabel `item_keranjang`
+     * Menambahkan item produk ke tabel `item_keranjang`
      */
-    public function addItem(int $userId, int $productId, ?int $addonId = null, int $qty = 1, ?string $customNote = null): bool {
+    public function addItem(int $userId, int $productId, int $qty = 1): bool {
         $product = $this->productModel->findById($productId);
         if (!$product) {
             return false;
         }
 
-        $addonPrice = 0;
-        $addonLabel = 'Reguler • Gula Normal • Tanpa topping';
-        if ($addonId !== null && $addonId > 0) {
-            $addon = $this->addonModel->findById($addonId);
-            if ($addon) {
-                $addonPrice = (int)$addon['harga_tambahan'];
-                $addonLabel = $addon['nama_addon'];
-            } else {
-                $addonId = null;
-            }
-        } else {
-            $addonId = null;
-        }
+        $unitPrice = (int)$product['harga'];
+        $qty       = max(1, $qty);
+        $cartId    = $this->getOrCreateCartId($userId);
 
-        $kustomisasi = trim((string)$customNote) !== '' ? trim((string)$customNote) : $addonLabel;
-        $unitPrice   = (int)$product['harga'] + $addonPrice;
-        $qty         = max(1, $qty);
-        $cartId      = $this->getOrCreateCartId($userId);
-
-        // Cek apakah kombinasi produk + addon yang sama sudah ada di keranjang
-        if ($addonId === null) {
-            $check = $this->db->prepare(
-                "SELECT id_item, kuantitas FROM item_keranjang 
-                 WHERE id_keranjang = :cid AND id_produk = :pid AND id_addon IS NULL LIMIT 1"
-            );
-            $check->execute([':cid' => $cartId, ':pid' => $productId]);
-        } else {
-            $check = $this->db->prepare(
-                "SELECT id_item, kuantitas FROM item_keranjang 
-                 WHERE id_keranjang = :cid AND id_produk = :pid AND id_addon = :aid LIMIT 1"
-            );
-            $check->execute([':cid' => $cartId, ':pid' => $productId, ':aid' => $addonId]);
-        }
-
+        $check = $this->db->prepare(
+            "SELECT id_item, kuantitas FROM item_keranjang 
+             WHERE id_keranjang = :cid AND id_produk = :pid LIMIT 1"
+        );
+        $check->execute([':cid' => $cartId, ':pid' => $productId]);
         $existing = $check->fetch();
+
         if ($existing) {
             $newQty = (int)$existing['kuantitas'] + $qty;
             $upd = $this->db->prepare(
@@ -147,15 +115,14 @@ class Cart {
         } else {
             $ins = $this->db->prepare(
                 "INSERT INTO item_keranjang (id_keranjang, id_produk, id_addon, kuantitas, subtotal, kustomisasi) 
-                 VALUES (:cid, :pid, :aid, :qty, :sub, :kust)"
+                 VALUES (:cid, :pid, NULL, :qty, :sub, :kust)"
             );
             $ins->execute([
                 ':cid'  => $cartId,
                 ':pid'  => $productId,
-                ':aid'  => $addonId,
                 ':qty'  => $qty,
                 ':sub'  => $unitPrice * $qty,
-                ':kust' => $kustomisasi
+                ':kust' => self::DEFAULT_KUSTOMISASI
             ]);
         }
 
@@ -170,10 +137,9 @@ class Cart {
         $cartId = $this->getOrCreateCartId($userId);
 
         $stmt = $this->db->prepare(
-            "SELECT ik.id_item, ik.kuantitas, p.harga AS harga_produk, COALESCE(a.harga_tambahan, 0) AS harga_addon
+            "SELECT ik.id_item, ik.kuantitas, p.harga AS harga_produk
              FROM item_keranjang ik
              JOIN produk p ON p.id_produk = ik.id_produk
-             LEFT JOIN addon a ON a.id_addon = ik.id_addon
              WHERE ik.id_item = :id AND ik.id_keranjang = :cid
              LIMIT 1"
         );
@@ -189,7 +155,7 @@ class Cart {
             $del = $this->db->prepare("DELETE FROM item_keranjang WHERE id_item = :id AND id_keranjang = :cid");
             $del->execute([':id' => $itemId, ':cid' => $cartId]);
         } else {
-            $unitPrice = (int)$row['harga_produk'] + (int)$row['harga_addon'];
+            $unitPrice = (int)$row['harga_produk'];
             $upd = $this->db->prepare(
                 "UPDATE item_keranjang SET kuantitas = :qty, subtotal = :sub WHERE id_item = :id AND id_keranjang = :cid"
             );

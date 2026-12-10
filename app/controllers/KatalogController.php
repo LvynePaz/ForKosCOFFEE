@@ -2,32 +2,28 @@
 /**
  * Controller KatalogController
  * Arsitektur: MVC - Controller Layer
- * Dokumen SDD: Bab 1.4 & Bab 5.2.3 (UI-003 Katalog Menu & Kustomisasi)
+ * Dokumen SDD: Bab 1.4 & Bab 5.2.3 (UI-003 Katalog Menu)
  */
 
 require_once dirname(__DIR__) . '/models/Product.php';
 require_once dirname(__DIR__) . '/models/Outlet.php';
-require_once dirname(__DIR__) . '/models/Addon.php';
 require_once dirname(__DIR__) . '/models/Cart.php';
 require_once dirname(__DIR__) . '/models/User.php';
 
 class KatalogController {
     private Product $productModel;
     private Outlet $outletModel;
-    private Addon $addonModel;
     private Cart $cartModel;
     private User $userModel;
 
     public function __construct(
         ?Product $prod = null,
         ?Outlet $outlet = null,
-        ?Addon $addon = null,
         ?Cart $cart = null,
         ?User $user = null
     ) {
         $this->productModel = $prod ?? new Product();
         $this->outletModel  = $outlet ?? new Outlet();
-        $this->addonModel   = $addon ?? new Addon();
         $this->cartModel    = $cart ?? new Cart();
         $this->userModel    = $user ?? new User();
     }
@@ -36,7 +32,7 @@ class KatalogController {
      * Menampilkan katalog menu kopi per outlet & menangani tambah item ke keranjang DB
      */
     public function index(): void {
-        if (session_status() === PHP_SESSION_NONE) {
+        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
             session_start();
         }
 
@@ -47,18 +43,14 @@ class KatalogController {
         $outletName      = $outlet['nama_outlet'];
         $_SESSION['selected_outlet'] = $outletId;
 
-        // Handle tambah item ke keranjang (mendukung GET ?action=add&id=... dan POST)
+        // Handle tambah item ke keranjang (GET ?action=add&id=...)
         $action = $_REQUEST['action'] ?? '';
         if ($action === 'add') {
-            $productId  = filter_var($_REQUEST['id'] ?? null, FILTER_VALIDATE_INT);
-            $addonId    = filter_var($_REQUEST['addon_id'] ?? null, FILTER_VALIDATE_INT);
-            $customNote = trim((string)($_REQUEST['note'] ?? ''));
+            $productId = filter_var($_REQUEST['id'] ?? null, FILTER_VALIDATE_INT);
 
             if (!$isLoggedIn) {
                 $redirectUrl = 'index.php?page=katalog&action=add&outlet=' . urlencode($outletId)
-                    . ($productId ? '&id=' . (int)$productId : '')
-                    . ($addonId ? '&addon_id=' . (int)$addonId : '')
-                    . ($customNote !== '' ? '&note=' . urlencode($customNote) : '');
+                    . ($productId ? '&id=' . (int)$productId : '');
                 $_SESSION['redirect_after_login'] = $redirectUrl;
                 $_SESSION['login_notice'] = 'Silakan login dengan nomor WhatsApp terlebih dahulu untuk memesan minuman.';
                 header('Location: index.php?page=login');
@@ -67,13 +59,7 @@ class KatalogController {
 
             $userId = $this->userModel->getActiveUserId();
             if ($productId) {
-                $this->cartModel->addItem(
-                    $userId,
-                    (int)$productId,
-                    $addonId ? (int)$addonId : null,
-                    1,
-                    $customNote !== '' ? $customNote : null
-                );
+                $this->cartModel->addItem($userId, (int)$productId, 1);
             }
 
             header('Location: index.php?page=katalog&outlet=' . urlencode($outletId) . '&added=1');
@@ -90,7 +76,6 @@ class KatalogController {
 
         $produkList = $this->productModel->getCatalog($outletId);
         $kategori   = $this->productModel->getCategories();
-        $addons     = $this->addonModel->findAll();
 
         $this->renderView('katalog', [
             'userName'   => $_SESSION['user_name'] ?? 'Guest',
@@ -102,7 +87,6 @@ class KatalogController {
             'menus'      => $produkList,
             'menuList'   => $produkList,
             'kategori'   => $kategori,
-            'addons'     => $addons,
             'cartCount'  => $cartCount,
             'cartTotal'  => $cartTotal
         ]);

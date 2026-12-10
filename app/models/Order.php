@@ -11,12 +11,7 @@ require_once __DIR__ . '/Product.php';
 require_once __DIR__ . '/Cart.php';
 
 class Order {
-    public const STATUS_STEPS = [
-        'Pesanan Diterima',
-        'Sedang Dibuat',
-        'Siap Diambil',
-        'Selesai'
-    ];
+    private const DEFAULT_KUSTOMISASI = 'Reguler • Gula Normal • Tanpa topping';
 
     private PDO $db;
 
@@ -49,30 +44,16 @@ class Order {
         foreach ($items as $it) {
             $idProduk = (int)($it['id_produk'] ?? $it['id'] ?? 0);
             $qty      = max(1, (int)($it['quantity'] ?? 1));
-            $addonId  = !empty($it['id_addon']) ? (int)$it['id_addon'] : null;
-            $kust     = (string)($it['kustomisasi'] ?? 'Reguler • Gula Normal • Tanpa topping');
+            $kust     = (string)($it['kustomisasi'] ?? self::DEFAULT_KUSTOMISASI);
 
-            $prod = $productModel->findById($idProduk);
+            $prod        = $productModel->findById($idProduk);
             $hargaSatuan = $prod ? (int)$prod['harga'] : (int)($it['harga'] ?? 25000);
             $namaProduk  = $prod ? $prod['nama'] : (string)($it['nama'] ?? 'Menu Kopi');
-
-            if ($addonId !== null) {
-                $stmtAddon = $this->db->prepare("SELECT nama_addon, harga_tambahan FROM addon WHERE id_addon = :aid LIMIT 1");
-                $stmtAddon->execute([':aid' => $addonId]);
-                $addonRow = $stmtAddon->fetch();
-                if ($addonRow) {
-                    $hargaSatuan += (int)$addonRow['harga_tambahan'];
-                } else {
-                    $addonId = null;
-                }
-            }
-
-            $itemSub = $hargaSatuan * $qty;
-            $subtotal += $itemSub;
+            $itemSub     = $hargaSatuan * $qty;
+            $subtotal   += $itemSub;
 
             $verifiedItems[] = [
                 'id_produk'   => $prod ? $prod['id_produk'] : 1,
-                'id_addon'    => $addonId,
                 'nama'        => $namaProduk,
                 'quantity'    => $qty,
                 'harga'       => $hargaSatuan,
@@ -81,14 +62,12 @@ class Order {
             ];
         }
 
-        $discount = 0;
+        $discount  = 0;
         $idVoucher = null;
-        $voucherCode = null;
         if ($voucher !== null && $voucherModel->isEligible($voucher, $subtotal)) {
             $discount = $voucherModel->calculateDiscount($voucher, $subtotal);
             if ($discount > 0) {
-                $idVoucher   = (int)$voucher['id_voucher'];
-                $voucherCode = $voucher['kode'];
+                $idVoucher = (int)$voucher['id_voucher'];
             }
         }
 
@@ -107,7 +86,7 @@ class Order {
                 "INSERT INTO pesanan 
                     (kode_pesanan, id_pengguna, id_outlet, id_voucher, id_kasir, subtotal, biaya_layanan, diskon, total_harga, status_pesanan, kode_pengambilan)
                  VALUES 
-                    (:kode, :uid, :oid, :vid, :kid, :sub, :fee, :disc, :tot, :status, :pickup)"
+                    (:kode, :uid, :oid, :vid, :kid, :sub, :fee, :disc, :tot, 'Sedang Dibuat', :pickup)"
             );
             $stmtOrder->execute([
                 ':kode'   => $kodePesanan,
@@ -119,7 +98,6 @@ class Order {
                 ':fee'    => $serviceFee,
                 ':disc'   => $discount,
                 ':tot'    => $totalHarga,
-                ':status' => 'Pesanan Diterima',
                 ':pickup' => $kodePengambilan
             ]);
             $pesananId = (int)$this->db->lastInsertId();
@@ -127,13 +105,12 @@ class Order {
             // 2. Insert ke tabel `detail_pesanan`
             $stmtDetail = $this->db->prepare(
                 "INSERT INTO detail_pesanan (id_pesanan, id_produk, id_addon, kuantitas, subtotal, kustomisasi)
-                 VALUES (:pid_order, :pid_prod, :aid, :qty, :sub, :kust)"
+                 VALUES (:pid_order, :pid_prod, NULL, :qty, :sub, :kust)"
             );
             foreach ($verifiedItems as $vi) {
                 $stmtDetail->execute([
                     ':pid_order' => $pesananId,
                     ':pid_prod'  => $vi['id_produk'],
-                    ':aid'       => $vi['id_addon'],
                     ':qty'       => $vi['quantity'],
                     ':sub'       => $vi['subtotal'],
                     ':kust'      => $vi['kustomisasi']
@@ -186,27 +163,6 @@ class Order {
     }
 
     /**
-     * Mengambil seluruh pesanan untuk panel Kasir
-     */
-    public function getAllOrdersForKasir(): array {
-        $sql = "SELECT p.*, o.nama_outlet, o.slug AS outlet_slug,
-                       u.nama AS nama_pelanggan, u.no_telepon,
-                       v.kode_voucher, pb.metode_pembayaran, pb.status_pembayaran
-                FROM pesanan p
-                JOIN outlet o ON o.id_outlet = p.id_outlet
-                JOIN pengguna u ON u.id_pengguna = p.id_pengguna
-                LEFT JOIN voucher v ON v.id_voucher = p.id_voucher
-                LEFT JOIN pembayaran pb ON pb.id_pesanan = p.id_pesanan
-                ORDER BY FIELD(p.status_pesanan, 'Pesanan Diterima', 'Sedang Dibuat', 'Siap Diambil', 'Selesai'),
-                         p.id_pesanan DESC";
-
-        $stmt = $this->db->query($sql);
-        $orders = $stmt->fetchAll();
-
-        return array_map([$this, 'hydrateOrder'], $orders);
-    }
-
-    /**
      * Mencari satu pesanan berdasarkan kode_pesanan ('FKS-...') atau id_pesanan (int)
      */
     public function findByCodeOrId(string $identifier): ?array {
@@ -251,52 +207,14 @@ class Order {
     }
 
     /**
-     * Memperbarui status pesanan (Kasir -> Pelacakan Real-time)
-     */
-    public function updateStatus(int $idPesanan, string $newStatus): bool {
-        if (!in_array($newStatus, self::STATUS_STEPS, true)) {
-            return false;
-        }
-
-        $stmt = $this->db->prepare("UPDATE pesanan SET status_pesanan = :status WHERE id_pesanan = :id");
-        return $stmt->execute([
-            ':status' => $newStatus,
-            ':id'     => $idPesanan
-        ]);
-    }
-
-    /**
-     * Verifikasi Pick-up Code oleh Kasir lalu tandai pesanan 'Selesai'
-     */
-    public function verifyPickupCode(int $idPesanan, string $inputCode): bool {
-        $stmt = $this->db->prepare("SELECT kode_pengambilan FROM pesanan WHERE id_pesanan = :id LIMIT 1");
-        $stmt->execute([':id' => $idPesanan]);
-        $row = $stmt->fetch();
-
-        if (!$row) {
-            return false;
-        }
-
-        $expected = strtoupper(preg_replace('/\s+/', '', (string)$row['kode_pengambilan']));
-        $actual   = strtoupper(preg_replace('/\s+/', '', $inputCode));
-
-        if ($expected !== $actual) {
-            return false;
-        }
-
-        return $this->updateStatus($idPesanan, 'Selesai');
-    }
-
-    /**
      * Melengkapi row pesanan dengan detail item dari `detail_pesanan`
      */
     private function hydrateOrder(array $row): array {
         $stmtItems = $this->db->prepare(
-            "SELECT dp.id_detail, dp.id_produk, dp.id_addon, dp.kuantitas, dp.subtotal, dp.kustomisasi,
-                    pr.nama_produk, pr.harga AS harga_produk, a.nama_addon, a.harga_tambahan
+            "SELECT dp.id_detail, dp.id_produk, dp.kuantitas, dp.subtotal, dp.kustomisasi,
+                    pr.nama_produk, pr.harga AS harga_produk
              FROM detail_pesanan dp
              JOIN produk pr ON pr.id_produk = dp.id_produk
-             LEFT JOIN addon a ON a.id_addon = dp.id_addon
              WHERE dp.id_pesanan = :pid
              ORDER BY dp.id_detail ASC"
         );
@@ -305,15 +223,15 @@ class Order {
 
         $items = [];
         foreach ($rawItems as $ri) {
-            $qty = max(1, (int)$ri['kuantitas']);
+            $qty       = max(1, (int)$ri['kuantitas']);
             $unitPrice = (int)round(((float)$ri['subtotal']) / $qty);
-            $items[] = [
+            $items[]   = [
                 'id'          => (int)$ri['id_produk'],
                 'nama'        => $ri['nama_produk'],
                 'quantity'    => $qty,
                 'harga'       => $unitPrice,
                 'subtotal'    => (int)$ri['subtotal'],
-                'kustomisasi' => $ri['kustomisasi'] ?: ($ri['nama_addon'] ?: 'Reguler • Gula Normal • Tanpa topping')
+                'kustomisasi' => $ri['kustomisasi'] ?: self::DEFAULT_KUSTOMISASI
             ];
         }
 
@@ -322,15 +240,7 @@ class Order {
             'nama'        => 'Menu Kopi',
             'quantity'    => 1,
             'harga'       => (int)$row['total_harga'],
-            'kustomisasi' => 'Reguler • Gula Normal'
-        ];
-
-        $status = $row['status_pesanan'];
-        $estimasiMap = [
-            'Pesanan Diterima' => 'Menunggu konfirmasi barista',
-            'Sedang Dibuat'    => 'Barista sedang meracik pesananmu',
-            'Siap Diambil'     => 'Pesanan siap! Tunjukkan Pick-up Code ke kasir',
-            'Selesai'          => 'Pesanan telah diambil. Selamat menikmati!'
+            'kustomisasi' => self::DEFAULT_KUSTOMISASI
         ];
 
         return [
@@ -338,10 +248,8 @@ class Order {
             'id_pesanan'        => $row['kode_pesanan'] ?: ('FKS-' . $row['id_pesanan']),
             'outlet'            => $row['nama_outlet'],
             'outlet_id'         => $row['outlet_slug'] ?: (string)$row['id_outlet'],
-            'nama_pelanggan'    => $row['nama_pelanggan'] ?? null,
-            'no_telepon'        => $row['no_telepon'] ?? null,
-            'status'            => $status,
-            'estimasi'          => $estimasiMap[$status] ?? 'Diproses',
+            'status'            => $row['status_pesanan'],
+            'estimasi'          => 'Barista sedang meracik pesananmu',
             'pick_up_code'      => $row['kode_pengambilan'],
             'items'             => $items,
             'item_id'           => $firstItem['id'],
@@ -364,7 +272,7 @@ class Order {
      */
     private function getDefaultKasirId(): int {
         $stmt = $this->db->query("SELECT id_kasir FROM kasir ORDER BY id_kasir ASC LIMIT 1");
-        $id = $stmt->fetchColumn();
+        $id   = $stmt->fetchColumn();
         if ($id) {
             return (int)$id;
         }
