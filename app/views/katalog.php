@@ -9,8 +9,10 @@ if (isset($_GET['outlet']) && in_array($_GET['outlet'], ['gc', 'batu_ampar'], tr
     $_SESSION['selected_outlet'] = $_GET['outlet'];
 }
 
-$outletId   = $outletId ?? ($_SESSION['selected_outlet'] ?? 'gc');
-$outletName = ($outletId === 'batu_ampar') ? 'ForKos Coffee Batu Ampar' : 'ForKos Coffee GC';
+$outletId      = $outletId ?? ($_SESSION['selected_outlet'] ?? 'gc');
+$outletName    = ($outletId === 'batu_ampar') ? 'ForKos Coffee Batu Ampar' : 'ForKos Coffee GC';
+$addons        = $addons ?? [];
+$replaceItemId = (int)($replaceItemId ?? ($_GET['replace_item'] ?? 0));
 
 // Gunakan $cartCount & $cartTotal dari controller jika ada, atau hitung dari $_SESSION['cart']
 if (!isset($cartCount) || !isset($cartTotal)) {
@@ -87,17 +89,42 @@ $menuList = !empty($rawItems) ? $rawItems : [
     <style>
         .katalog-header {
             text-align: center;
-            max-width: 620px;
-            margin: 0 auto 24px auto;
+            max-width: 560px;
+            margin: 0 auto 20px auto;
+        }
+
+        .katalog-header h2 {
+            font-size: 1.6rem;
+            letter-spacing: -0.02em;
+        }
+
+        .katalog-header p {
+            font-size: 0.86rem;
+            line-height: 1.45;
         }
 
         .outlet-selector-box {
             background: #ffffff;
             border: 1.5px solid #ececec;
-            border-radius: 18px;
-            padding: 14px 20px;
+            border-radius: 16px;
+            padding: 11px 16px;
             max-width: 580px;
-            margin: 0 auto 16px auto;
+            margin: 0 auto 14px auto;
+            gap: 12px;
+        }
+
+        .outlet-selector-box .icon-pin-box {
+            width: 38px;
+            height: 38px;
+            border-radius: 11px;
+            flex-shrink: 0;
+        }
+
+        .outlet-change-btn {
+            font-size: 0.74rem;
+            padding: 5px 12px;
+            white-space: nowrap;
+            flex-shrink: 0;
         }
 
         .search-bar-box {
@@ -106,7 +133,7 @@ $menuList = !empty($rawItems) ? $rawItems : [
             border-radius: 50px;
             padding: 8px 18px;
             max-width: 580px;
-            margin: 0 auto 20px auto;
+            margin: 0 auto 16px auto;
             display: flex;
             align-items: center;
             gap: 10px;
@@ -214,9 +241,137 @@ $menuList = !empty($rawItems) ? $rawItems : [
             transform: scale(1.05);
         }
 
+        .floating-cart-bar-container {
+            padding: 0 16px 20px;
+            pointer-events: none;
+        }
+
+        .floating-cart-pill {
+            pointer-events: auto;
+            width: 100%;
+            max-width: 500px;
+            background: #1f242d;
+            color: #ffffff;
+            border-radius: 16px;
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            box-shadow: 0 10px 26px rgba(17, 24, 39, 0.22);
+        }
+
+        .floating-cart-btn {
+            background-color: var(--ForKos-orange, #fa5a00);
+            color: #ffffff;
+            border: 0;
+            border-radius: 11px;
+            padding: 8px 14px;
+            font-size: 0.82rem;
+            font-weight: 700;
+            white-space: nowrap;
+            flex-shrink: 0;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            text-decoration: none;
+            transition: background-color 0.15s ease;
+        }
+
+        .floating-cart-btn:hover {
+            background-color: var(--ForKos-orange-hover, #e04e00);
+            color: #ffffff;
+        }
+
+        .addon-modal-content {
+            border-radius: 20px;
+            border: 1.5px solid #ececec;
+            box-shadow: 0 18px 40px rgba(17, 24, 39, 0.16);
+        }
+
+        .addon-option-card {
+            background: #ffffff;
+            border: 1.5px solid #ececec;
+            border-radius: 13px;
+            padding: 10px 13px;
+            cursor: pointer;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+
+        .addon-option-card:hover {
+            border-color: #ffd8c2;
+        }
+
+        .addon-option-card.is-selected,
+        .addon-option-card:has(input:checked) {
+            border-color: var(--ForKos-orange, #fa5a00);
+            background-color: #fff9f5;
+        }
+
+        .addon-option-card .form-check-input:checked {
+            background-color: var(--ForKos-orange, #fa5a00);
+            border-color: var(--ForKos-orange, #fa5a00);
+        }
+
+        .addon-submit-btn {
+            background-color: var(--ForKos-orange, #fa5a00);
+            color: #ffffff;
+            border: 0;
+            border-radius: 14px;
+            padding: 11px 16px;
+            font-size: 0.88rem;
+            font-weight: 700;
+            box-shadow: 0 6px 16px rgba(250, 90, 0, 0.24);
+            transition: background-color 0.15s ease;
+        }
+
+        .addon-submit-btn:hover {
+            background-color: var(--ForKos-orange-hover, #e04e00);
+            color: #ffffff;
+        }
+
         @media (max-width: 767.98px) {
+            .katalog-header {
+                margin: 0 auto 14px auto;
+            }
+            .katalog-header h2 {
+                font-size: 1.25rem;
+                margin-bottom: 4px !important;
+            }
+            .katalog-header p {
+                font-size: 0.78rem;
+                max-width: 300px;
+                margin: 0 auto;
+            }
+            .outlet-selector-box {
+                padding: 10px 12px;
+                border-radius: 14px;
+                margin-bottom: 12px;
+            }
+            .outlet-selector-box .icon-pin-box {
+                width: 34px;
+                height: 34px;
+                border-radius: 10px;
+            }
+            .category-pills-wrapper {
+                gap: 8px;
+                margin-bottom: 18px;
+            }
+            .category-pill {
+                font-size: 0.78rem;
+                padding: 5px 14px;
+            }
             .floating-cart-bar-container {
-                bottom: 64px !important;
+                bottom: 66px !important;
+                padding: 0 14px 8px;
+            }
+            .floating-cart-pill {
+                padding: 9px 12px;
+                border-radius: 15px;
+            }
+            .floating-cart-btn {
+                padding: 7px 12px;
+                font-size: 0.78rem;
             }
         }
     </style>
@@ -260,16 +415,16 @@ $menuList = !empty($rawItems) ? $rawItems : [
 
         <!-- Kartu Outlet Pilihan -->
         <div class="outlet-selector-box d-flex justify-content-between align-items-center shadow-sm">
-            <div class="d-flex align-items-center gap-3">
+            <div class="d-flex align-items-center gap-2 gap-sm-3 overflow-hidden">
                 <div class="icon-pin-box">
-                    <i class="bi bi-geo-alt-fill text-orange fs-5"></i>
+                    <i class="bi bi-geo-alt-fill text-orange fs-6"></i>
                 </div>
-                <div>
-                    <span class="d-block text-muted" style="font-size: 0.72rem;">Outlet pilihan</span>
-                    <span class="fw-bold text-dark" style="font-size: 0.95rem;"><?= htmlspecialchars($outletName) ?></span>
+                <div class="text-truncate">
+                    <span class="d-block text-muted" style="font-size: 0.68rem;">Outlet pilihan</span>
+                    <span class="fw-bold text-dark d-block text-truncate" style="font-size: 0.88rem;"><?= htmlspecialchars($outletName) ?></span>
                 </div>
             </div>
-            <a href="index.php?page=home" class="btn btn-outline-tomoro btn-sm px-3 rounded-pill" style="font-size: 0.78rem;">
+            <a href="index.php?page=home" class="btn btn-outline-ForKos btn-sm rounded-pill outlet-change-btn">
                 Ganti Outlet
             </a>
         </div>
@@ -288,6 +443,19 @@ $menuList = !empty($rawItems) ? $rawItems : [
             <button type="button" class="category-pill" onclick="pilihKategori('Makanan', this)">Makanan</button>
             <button type="button" class="category-pill" onclick="pilihKategori('Snack', this)">Snack</button>
         </div>
+
+        <!-- Banner Mode Ubah Item -->
+        <?php if ($replaceItemId > 0): ?>
+            <div class="alert border-0 d-flex justify-content-between align-items-center gap-2 mx-auto mb-3 py-2 px-3"
+                 style="max-width: 580px; background: #fff5ef; border: 1.5px solid #ffd8c2 !important; border-radius: 14px; font-size: 0.8rem;">
+                <span class="fw-semibold text-dark">
+                    <i class="bi bi-arrow-repeat text-orange me-1"></i> Pilih menu pengganti untuk item keranjangmu
+                </span>
+                <a href="index.php?page=checkout&amp;outlet=<?= urlencode((string)$outletId) ?>" class="fw-bold text-orange text-decoration-none flex-shrink-0">
+                    Batal
+                </a>
+            </div>
+        <?php endif; ?>
 
         <!-- Grid Daftar Menu -->
         <div class="row g-3" id="menuGridContainer">
@@ -320,8 +488,9 @@ $menuList = !empty($rawItems) ? $rawItems : [
                             </div>
                         </div>
 
-                        <a href="index.php?page=katalog&amp;action=add&amp;id=<?= urlencode((string)$id) ?>&amp;outlet=<?= urlencode((string)$outletId) ?>"
+                        <a href="index.php?page=katalog&amp;action=add&amp;id=<?= urlencode((string)$id) ?>&amp;outlet=<?= urlencode((string)$outletId) ?><?= $replaceItemId > 0 ? '&amp;replace_item=' . $replaceItemId : '' ?>"
                            class="btn-add-cart text-decoration-none"
+                           onclick="return bukaModalAddon(event, <?= (int)$id ?>, '<?= htmlspecialchars($nama, ENT_QUOTES) ?>', <?= (int)$harga ?>)"
                            title="Tambah <?= htmlspecialchars($nama) ?> ke Keranjang">
                             <i class="bi bi-plus-lg"></i>
                         </a>
@@ -330,24 +499,25 @@ $menuList = !empty($rawItems) ? $rawItems : [
             <?php endforeach; ?>
         </div>
 
-        <!-- Floating Cart Bar (Kotak Panjang Keranjang Saat Ada Menu Dipilih) -->
+        <!-- Floating Cart Bar (Kotak Keranjang Saat Ada Menu Dipilih) -->
         <?php if (!empty($cartCount) && $cartCount > 0): ?>
-            <div class="fixed-bottom p-3 d-flex justify-content-center floating-cart-bar-container" style="z-index: 1040;">
-                <div class="shadow-lg rounded-pill px-4 py-3 d-flex align-items-center justify-content-between" style="width: min(92%, 620px); background: #1f242d; color: #ffffff;">
-                    <div class="d-flex align-items-center gap-3">
-                        <div class="position-relative">
-                            <i class="bi bi-bag-check-fill fs-3 text-orange"></i>
-                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size: 0.65rem;">
+            <div class="fixed-bottom d-flex justify-content-center floating-cart-bar-container" style="z-index: 1040;">
+                <div class="floating-cart-pill">
+                    <div class="d-flex align-items-center gap-3 min-width-0">
+                        <div class="position-relative flex-shrink-0">
+                            <i class="bi bi-bag-check-fill fs-4 text-orange"></i>
+                            <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style="font-size: 0.62rem;">
                                 <?= (int)$cartCount ?>
                             </span>
                         </div>
-                        <div>
-                            <span class="d-block fw-bold text-white small">Total Harga</span>
-                            <span class="text-orange fw-bold" style="font-size: 0.95rem;">Rp<?= number_format((float)$cartTotal, 0, ',', '.') ?></span>
+                        <div class="lh-sm">
+                            <span class="d-block text-light opacity-75" style="font-size: 0.72rem;">Total Harga</span>
+                            <span class="text-orange fw-bold" style="font-size: 0.92rem;">Rp<?= number_format((float)$cartTotal, 0, ',', '.') ?></span>
                         </div>
                     </div>
-                    <a href="index.php?page=checkout&amp;outlet=<?= urlencode((string)$outletId) ?>" class="btn rounded-pill px-4 py-2 fw-bold text-white d-flex align-items-center gap-2" style="background-color: var(--tomoro-orange, #fa5a00); border: 0;">
+                    <a href="index.php?page=checkout&amp;outlet=<?= urlencode((string)$outletId) ?>" class="floating-cart-btn">
                         <span>Lihat Keranjang</span>
+                        <i class="bi bi-chevron-right" style="font-size: 0.72rem;"></i>
                     </a>
                 </div>
             </div>
@@ -367,8 +537,126 @@ $menuList = !empty($rawItems) ? $rawItems : [
         </a>
     </div>
 
-    <!-- Script Pencarian & Filter Kategori -->
+    <!-- Modal Kustomisasi Add-on -->
+    <?php if (!empty($addons)): ?>
+    <div class="modal fade" id="addonModal" tabindex="-1" aria-labelledby="addonModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sm-fullscreen-down">
+            <div class="modal-content addon-modal-content">
+                <form method="POST" action="index.php?page=katalog&amp;action=add&amp;outlet=<?= urlencode((string)$outletId) ?>">
+                    <input type="hidden" name="id" id="modalProductId" value="">
+                    <?php if ($replaceItemId > 0): ?>
+                        <input type="hidden" name="replace_item" value="<?= $replaceItemId ?>">
+                    <?php endif; ?>
+                    <div class="modal-header border-bottom pb-3 px-4 pt-4">
+                        <div class="d-flex align-items-center gap-3 overflow-hidden">
+                            <div class="menu-icon-thumb" style="width: 44px; height: 44px; border-radius: 12px;">
+                                <i class="bi bi-cup-hot-fill" style="font-size: 1.25rem;"></i>
+                            </div>
+                            <div class="text-truncate">
+                                <h6 class="modal-title fw-bold text-dark mb-0 text-truncate" id="addonModalLabel">Kustomisasi Menu</h6>
+                                <p class="text-muted mb-0 text-truncate" style="font-size: 0.78rem;" id="modalProductMeta"></p>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                    </div>
+                    <div class="modal-body px-4 py-3">
+                        <span class="d-block fw-bold text-dark mb-2" style="font-size: 0.82rem;">Pilih Add-on</span>
+                        <div class="d-flex flex-column gap-2" id="addonOptionsList">
+                            <?php foreach ($addons as $idx => $ad): ?>
+                                <?php $extraHarga = (int)($ad['harga_tambahan'] ?? 0); ?>
+                                <label class="addon-option-card d-flex justify-content-between align-items-center gap-2 <?= $idx === 0 ? 'is-selected' : '' ?>">
+                                    <div class="d-flex align-items-center gap-2">
+                                        <input type="radio"
+                                               name="addon_id"
+                                               value="<?= (int)$ad['id_addon'] ?>"
+                                               data-extra="<?= $extraHarga ?>"
+                                               class="form-check-input m-0 addon-radio"
+                                               <?= $idx === 0 ? 'checked' : '' ?>>
+                                        <span class="fw-semibold text-dark" style="font-size: 0.82rem;"><?= htmlspecialchars($ad['nama_addon']) ?></span>
+                                    </div>
+                                    <span class="fw-bold flex-shrink-0 <?= $extraHarga > 0 ? 'text-orange' : 'text-muted' ?>" style="font-size: 0.78rem;">
+                                        <?= $extraHarga > 0 ? '+Rp' . number_format($extraHarga, 0, ',', '.') : 'Gratis' ?>
+                                    </span>
+                                </label>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                    <div class="modal-footer border-top-0 px-4 pb-4 pt-1">
+                        <button type="submit" id="addonSubmitBtn" class="btn addon-submit-btn w-100 d-flex align-items-center justify-content-center gap-2">
+                            <i class="bi bi-bag-plus-fill"></i>
+                            <span id="addonSubmitLabel">Masukkan Keranjang</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <?php endif; ?>
+
+    <!-- Bootstrap 5 JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- Script Pencarian, Filter Kategori, & Modal Add-on -->
     <script>
+        let modalBasePrice = 0;
+
+        function updateAddonModalState() {
+            const radios = document.querySelectorAll('#addonOptionsList .addon-radio');
+            let extra = 0;
+            radios.forEach((radio) => {
+                const card = radio.closest('.addon-option-card');
+                if (card) {
+                    card.classList.toggle('is-selected', radio.checked);
+                }
+                if (radio.checked) {
+                    extra = Number(radio.dataset.extra || 0);
+                }
+            });
+            const label = document.getElementById('addonSubmitLabel');
+            if (label) {
+                const total = modalBasePrice + extra;
+                label.textContent = 'Tambah ke Keranjang • Rp' + total.toLocaleString('id-ID');
+            }
+        }
+
+        document.querySelectorAll('#addonOptionsList .addon-radio').forEach((radio) => {
+            radio.addEventListener('change', updateAddonModalState);
+        });
+
+        const addonForm = document.querySelector('#addonModal form');
+        if (addonForm) {
+            addonForm.addEventListener('submit', () => {
+                const submitBtn = document.getElementById('addonSubmitBtn');
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                }
+            });
+        }
+
+        function bukaModalAddon(event, productId, productName, productPrice) {
+            const modalEl = document.getElementById('addonModal');
+            if (!modalEl || typeof bootstrap === 'undefined') {
+                return true;
+            }
+            event.preventDefault();
+            const submitBtn = document.getElementById('addonSubmitBtn');
+            if (submitBtn) {
+                submitBtn.disabled = false;
+            }
+            modalBasePrice = Number(productPrice || 0);
+            document.getElementById('modalProductId').value = productId;
+            document.getElementById('modalProductMeta').textContent = productName + ' • Rp' + modalBasePrice.toLocaleString('id-ID');
+
+            const firstRadio = document.querySelector('#addonOptionsList .addon-radio');
+            if (firstRadio) {
+                firstRadio.checked = true;
+            }
+            updateAddonModalState();
+
+            bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            return false;
+        }
+
         let kategoriAktif = 'Semua';
 
         function pilihKategori(kategori, tombol) {
