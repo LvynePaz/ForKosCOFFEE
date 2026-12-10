@@ -28,15 +28,14 @@ if ($detailParam !== null && !empty($orderList)) {
     <link rel="stylesheet" href="assets/css/style.css">
     <style>
         .page-header-box {
-            max-width: 940px;
-            margin: 0 auto 24px auto;
+            margin: 0 auto 16px auto;
         }
 
         .order-list-card {
             background: #ffffff;
-            border: 1.5px solid #ececec;
-            border-radius: 18px;
-            padding: 18px 20px;
+            border: 1px solid #e6e6e6;
+            border-radius: 16px;
+            padding: 14px 16px;
             transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
         }
 
@@ -46,326 +45,60 @@ if ($detailParam !== null && !empty($orderList)) {
             box-shadow: 0 8px 20px rgba(0, 0, 0, 0.05);
         }
 
+        .order-mini-cup {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            background: var(--ForKos-orange-light, #fff5ef);
+            color: var(--ForKos-orange, #fa5a00);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .btn-new-order-compact {
+            background-color: var(--ForKos-orange, #fa5a00);
+            color: #ffffff;
+            border: 0;
+            border-radius: 999px;
+            padding: 6px 13px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            white-space: nowrap;
+            flex-shrink: 0;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            text-decoration: none;
+            box-shadow: 0 4px 12px rgba(250, 90, 0, 0.22);
+        }
+
+        .btn-new-order-compact:hover {
+            background-color: var(--ForKos-orange-hover, #e04e00);
+            color: #ffffff;
+        }
+
+        .status-pill-active,
+        .status-pill-done {
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 50px;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
         .status-pill-active {
             background-color: #fff3eb;
             color: #fa5a00;
             border: 1px solid #ffd5bc;
-            font-size: 0.74rem;
-            font-weight: 700;
-            padding: 4px 12px;
-            border-radius: 50px;
         }
 
         .status-pill-done {
             background-color: #ecfdf5;
             color: #059669;
             border: 1px solid #a7f3d0;
-            font-size: 0.74rem;
-            font-weight: 700;
-            padding: 4px 12px;
-            border-radius: 50px;
-        }
-
-        .btn-back-circle {
-            width: 38px;
-            height: 38px;
-            border-radius: 12px;
-            background: #ffffff;
-            border: 1.5px solid #e5e7eb;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            color: #1f242d;
-            flex-shrink: 0;
-            transition: all 0.2s ease;
-        }
-
-        .btn-back-circle:hover {
-            border-color: #fa5a00;
-            color: #fa5a00;
-        }
-
-        /* =========================================================
-           DETAIL PELACAKAN: RESPONSIF MOBILE (UI BARU) & DESKTOP (WEB)
-           ========================================================= */
-        .detail-outer-container {
-            max-width: 940px;
-            margin: 0 auto;
-        }
-
-        /* Tampilan Mobile (< 992px): Satu kartu putih utuh sesuai UI terbaru */
-        @media (max-width: 991.98px) {
-            .detail-mobile-frame {
-                background: #ffffff;
-                border: 1.5px solid #ececec;
-                border-radius: 22px;
-                padding: 18px 16px 20px 16px;
-                box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04);
-            }
-
-            .detail-header-row {
-                margin-bottom: 16px;
-            }
-
-            .mobile-meta-header {
-                display: flex;
-                justify-content: space-between;
-                align-items: flex-start;
-                gap: 12px;
-                padding-bottom: 14px;
-                margin-bottom: 18px;
-                border-bottom: 1px solid #f0f0f0;
-            }
-
-            .detail-grid-layout {
-                display: flex;
-                flex-direction: column;
-                gap: 18px;
-            }
-
-            .block-stepper {
-                order: 1;
-            }
-
-            .block-pickup {
-                order: 2;
-            }
-
-            .block-items {
-                order: 3;
-                background: #ffffff;
-                border: 1.5px solid #ececec;
-                border-radius: 18px;
-                padding: 16px;
-            }
-
-            .block-actions {
-                order: 4;
-                display: flex;
-                flex-direction: column;
-                gap: 10px;
-                margin-top: 2px;
-            }
-
-            .desktop-only-card {
-                background: transparent;
-                border: none;
-                padding: 0;
-                box-shadow: none !important;
-            }
-        }
-
-        /* Tampilan Web / Desktop (>= 992px): Tetap 2 kolom seperti semula */
-        @media (min-width: 992px) {
-            .detail-header-row {
-                margin-bottom: 24px;
-            }
-
-            .detail-grid-layout {
-                display: grid;
-                grid-template-columns: 7fr 5fr;
-                column-gap: 24px;
-                row-gap: 16px;
-                align-items: start;
-            }
-
-            .block-stepper {
-                grid-column: 1;
-                grid-row: 1 / 3;
-                align-self: start;
-            }
-
-            .block-items {
-                grid-column: 1;
-                grid-row: 3;
-                align-self: start;
-            }
-
-            .block-pickup {
-                grid-column: 2;
-                grid-row: 1;
-                align-self: start;
-            }
-
-            .block-actions {
-                grid-column: 2;
-                grid-row: 2 / 4;
-                align-self: start;
-                display: flex;
-                flex-direction: column;
-                gap: 10px;
-            }
-
-            .tracking-card {
-                background: #ffffff;
-                border: 1.5px solid #ececec;
-                border-radius: 20px;
-                padding: 20px 22px;
-            }
-        }
-
-        .order-meta-box {
-            background: #f8f9fa;
-            border-radius: 14px;
-            padding: 14px 18px;
-        }
-
-        .tracking-stepper {
-            position: relative;
-            padding-left: 0;
-            margin: 0;
-            list-style: none;
-        }
-
-        .tracking-step {
-            position: relative;
-            display: flex;
-            align-items: flex-start;
-            gap: 14px;
-            padding-bottom: 22px;
-        }
-
-        .tracking-step:last-child {
-            padding-bottom: 0;
-        }
-
-        .tracking-step::before {
-            content: "";
-            position: absolute;
-            left: 15px;
-            top: 32px;
-            bottom: 0;
-            width: 2px;
-            background-color: #e5e7eb;
-        }
-
-        .tracking-step:last-child::before {
-            display: none;
-        }
-
-        .tracking-step.done::before {
-            background-color: #fa5a00;
-        }
-
-        .step-circle {
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.85rem;
-            font-weight: 700;
-            flex-shrink: 0;
-            position: relative;
-            z-index: 1;
-            background-color: #e5e7eb;
-            color: #6b7280;
-        }
-
-        .tracking-step.done .step-circle,
-        .tracking-step.active .step-circle {
-            background-color: #fa5a00;
-            color: #ffffff;
-        }
-
-        .tracking-step.active .step-circle {
-            box-shadow: 0 0 0 6px rgba(250, 90, 0, 0.18);
-        }
-
-        .step-title {
-            font-size: 0.92rem;
-            font-weight: 700;
-            color: #1f242d;
-            margin-bottom: 2px;
-        }
-
-        .tracking-step.active .step-title {
-            color: #fa5a00;
-        }
-
-        .tracking-step.pending .step-title {
-            color: #6c757d;
-            font-weight: 600;
-        }
-
-        .step-desc {
-            font-size: 0.78rem;
-            color: #6c757d;
-            margin-bottom: 0;
-        }
-
-        .pickup-code-card {
-            background: linear-gradient(145deg, #161b29 0%, #0d111a 100%);
-            border-radius: 22px;
-            padding: 26px 22px;
-            color: #ffffff;
-            text-align: center;
-            box-shadow: 0 10px 28px rgba(13, 17, 26, 0.22);
-        }
-
-        .pickup-label {
-            font-size: 0.75rem;
-            font-weight: 700;
-            letter-spacing: 1.5px;
-            color: #fa5a00;
-            text-transform: uppercase;
-            margin-bottom: 6px;
-        }
-
-        .pickup-number {
-            font-size: 2.3rem;
-            font-weight: 800;
-            letter-spacing: 2px;
-            color: #ffffff;
-            margin-bottom: 18px;
-        }
-
-        .qr-wrapper {
-            background: #ffffff;
-            border-radius: 16px;
-            padding: 14px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            margin-bottom: 16px;
-        }
-
-        .qr-wrapper i {
-            font-size: 5.5rem;
-            line-height: 1;
-            color: #111827;
-        }
-
-        .btn-pesan-lagi {
-            background-color: #fa5a00;
-            color: #ffffff;
-            border: none;
-            border-radius: 14px;
-            padding: 12px 20px;
-            font-weight: 700;
-            font-size: 0.9rem;
-            box-shadow: 0 6px 16px rgba(250, 90, 0, 0.25);
-        }
-
-        .btn-pesan-lagi:hover {
-            background-color: #e04e00;
-            color: #ffffff;
-        }
-
-        .btn-kembali-home {
-            background-color: #ffffff;
-            color: #1f242d;
-            border: 1.5px solid #dee2e6;
-            border-radius: 14px;
-            padding: 11px 20px;
-            font-weight: 700;
-            font-size: 0.88rem;
-        }
-
-        .btn-kembali-home:hover {
-            border-color: #fa5a00;
-            color: #fa5a00;
         }
     </style>
 </head>
@@ -410,10 +143,13 @@ if ($detailParam !== null && !empty($orderList)) {
                 $pickupCode = $selectedOrder['pick_up_code'] ?? 'A 127';
                 $items      = $selectedOrder['items'] ?? [];
                 $itemCount  = count($items) > 0 ? count($items) : 1;
-                $serviceFee = (int)($selectedOrder['biaya_layanan'] ?? 2000);
                 $discount   = (int)($selectedOrder['diskon_voucher'] ?? 0);
                 $voucherCod = $selectedOrder['voucher'] ?? '';
-                $totalPrice = (int)($selectedOrder['total_harga'] ?? 0);
+                $calcSub    = 0;
+                foreach ($items as $it) {
+                    $calcSub += ((int)($it['harga'] ?? 0)) * max(1, (int)($it['quantity'] ?? 1));
+                }
+                $totalPrice = $calcSub > 0 ? max(0, $calcSub - $discount) : (int)($selectedOrder['total_harga'] ?? 0);
                 $waktuOrder = !empty($selectedOrder['created_at'])
                     ? date('H.i', strtotime($selectedOrder['created_at']))
                     : date('H.i');
@@ -428,7 +164,7 @@ if ($detailParam !== null && !empty($orderList)) {
                             <i class="bi bi-chevron-left"></i>
                         </a>
                         <div>
-                            <h3 class="fw-bold text-dark mb-0" style="font-size: 1.35rem;">Detail Pelacakan</h3>
+                            <h3 class="detail-title">Detail Pelacakan</h3>
                             <p class="text-muted small mb-0 d-none d-lg-block">Tunjukkan Pick-up Code saat mengambil pesanan di outlet.</p>
                         </div>
                     </div>
@@ -538,11 +274,6 @@ if ($detailParam !== null && !empty($orderList)) {
                                 <?php endforeach; ?>
                             <?php endif; ?>
 
-                            <div class="d-flex justify-content-between align-items-center py-1 border-bottom text-muted" style="font-size: 0.8rem;">
-                                <span>Biaya Layanan</span>
-                                <span class="fw-semibold text-dark">Rp<?= number_format($serviceFee, 0, ',', '.') ?></span>
-                            </div>
-
                             <?php if ($discount > 0): ?>
                                 <div class="d-flex justify-content-between align-items-center py-1 border-bottom text-success" style="font-size: 0.8rem;">
                                     <span>Voucher<?= $voucherCod !== '' ? ' (' . htmlspecialchars((string)$voucherCod) . ')' : '' ?></span>
@@ -551,27 +282,31 @@ if ($detailParam !== null && !empty($orderList)) {
                             <?php endif; ?>
 
                             <div class="d-flex justify-content-between align-items-center pt-2">
-                                <span class="fw-bold text-dark" style="font-size: 0.92rem;">Total Pembayaran</span>
-                                <span class="fw-bold text-orange fs-6">Rp<?= number_format($totalPrice, 0, ',', '.') ?></span>
+                                <span class="detail-total-row">Total Pembayaran</span>
+                                <span class="detail-total-price">Rp<?= number_format($totalPrice, 0, ',', '.') ?></span>
                             </div>
                         </div>
 
                         <!-- BLOK 4: Tombol Aksi -->
                         <div class="block-actions">
                             <!-- Tombol Khusus HP (UI Terbaru: Kembali ke Home Oranye Penuh di Utama) -->
-                            <a href="index.php?page=home&clear_orders=1" class="btn btn-pesan-lagi w-100 py-3 d-lg-none text-decoration-none">
-                                Kembali ke Home
+                            <a href="index.php?page=home&clear_orders=1" class="btn btn-pesan-lagi w-100 d-flex d-lg-none align-items-center justify-content-center gap-2 text-decoration-none">
+                                <i class="bi bi-house-door-fill"></i>
+                                <span>Kembali ke Home</span>
                             </a>
-                            <a href="index.php?page=pesanan" class="btn btn-kembali-home w-100 d-lg-none text-decoration-none">
-                                <i class="bi bi-list-ul me-1"></i> Lihat Semua Pesanan
+                            <a href="index.php?page=pesanan" class="btn btn-kembali-home w-100 d-flex d-lg-none align-items-center justify-content-center gap-2 text-decoration-none">
+                                <i class="bi bi-receipt"></i>
+                                <span>Lihat Semua Pesanan</span>
                             </a>
 
                             <!-- Tombol Khusus Web / Desktop (Tetap seperti UI Web sebelumnya) -->
-                            <a href="index.php?page=pesanan" class="btn btn-pesan-lagi w-100 d-none d-lg-block text-decoration-none">
-                                <i class="bi bi-list-ul me-1"></i> Lihat Semua Pesanan
+                            <a href="index.php?page=pesanan" class="btn btn-pesan-lagi w-100 d-none d-lg-flex align-items-center justify-content-center gap-2 text-decoration-none">
+                                <i class="bi bi-receipt"></i>
+                                <span>Lihat Semua Pesanan</span>
                             </a>
-                            <a href="index.php?page=home&clear_orders=1" class="btn btn-kembali-home w-100 d-none d-lg-block text-decoration-none">
-                                Kembali ke Home
+                            <a href="index.php?page=home&clear_orders=1" class="btn btn-kembali-home w-100 d-none d-lg-flex align-items-center justify-content-center gap-2 text-decoration-none">
+                                <i class="bi bi-house-door"></i>
+                                <span>Kembali ke Home</span>
                             </a>
                         </div>
 
@@ -583,82 +318,91 @@ if ($detailParam !== null && !empty($orderList)) {
             <!-- =========================================================
                  MODE 2: DAFTAR PESANAN SAYA (Tampilan Utama Menu Pesanan)
                  ========================================================= -->
-            <div class="page-header-box d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <div>
-                    <h3 class="fw-bold text-dark mb-1">Pesanan Saya</h3>
-                    <p class="text-muted small mb-0">Daftar transaksi yang sudah kamu pesan. Klik pesanan untuk melihat kode QR pengambilan.</p>
-                </div>
-                <a href="index.php?page=katalog" class="btn btn-pesan-lagi text-decoration-none">
-                    <i class="bi bi-plus-lg me-1"></i> Pesan Baru
-                </a>
-            </div>
-
-            <div class="mx-auto" style="max-width: 940px;">
-                <?php if (empty($orderList)): ?>
-                    <div class="tracking-card bg-white border rounded-4 text-center py-5 shadow-sm">
-                        <div class="icon-summary-box text-orange mx-auto mb-3" style="width: 60px; height: 60px;">
-                            <i class="bi bi-bag-x fs-3"></i>
+            <div class="detail-outer-container">
+                <div class="detail-mobile-frame">
+                    <div class="page-header-box">
+                        <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                            <h3 class="detail-title">Pesanan Saya</h3>
+                            <a href="index.php?page=katalog" class="btn-new-order-compact">
+                                <i class="bi bi-plus-lg"></i> Pesan Baru
+                            </a>
                         </div>
-                        <h5 class="fw-bold text-dark mb-1">Belum Ada Pesanan</h5>
-                        <p class="text-muted small mb-4">Kamu belum memiliki transaksi pesanan kopi. Yuk pesan sekarang!</p>
-                        <a href="index.php?page=katalog" class="btn btn-pesan-lagi text-decoration-none">
-                            Mulai Pesan Kopi
-                        </a>
+                        <p class="text-muted mb-0" style="font-size: 0.78rem;">Daftar transaksi kamu. Klik pesanan untuk melihat kode QR pengambilan.</p>
                     </div>
-                <?php else: ?>
-                    <div class="d-flex flex-column gap-3">
-                        <?php foreach ($orderList as $item): ?>
-                            <?php
-                                $kode       = $item['id_pesanan'] ?? 'FKS-001';
-                                $outlet     = $item['outlet'] ?? 'ForKos Coffee GC';
-                                $itemsArr   = $item['items'] ?? [];
-                                $firstQty   = (int)($item['kuantitas'] ?? 1);
-                                $firstName  = $item['item_nama'] ?? 'Pesanan Kopi ForKos';
-                                $extraCount = max(0, count($itemsArr) - 1);
-                                $menuTitle  = $firstQty . 'x ' . $firstName . ($extraCount > 0 ? " (+{$extraCount} menu lainnya)" : '');
-                                $totalHarga = $item['total_harga'] ?? 0;
-                                $statusText = $item['status'] ?? 'Sedang Dibuat';
-                                $tanggal    = !empty($item['created_at']) ? date('d M Y, H:i', strtotime($item['created_at'])) : 'Hari ini';
-                                $isDone     = (strtolower($statusText) === 'selesai');
-                            ?>
-                            <a href="index.php?page=pesanan&detail=<?= urlencode((string)$kode) ?>" class="text-decoration-none text-dark">
-                                <div class="order-list-card shadow-sm">
-                                    <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
-                                        <div class="d-flex align-items-center gap-2">
-                                            <i class="bi bi-cup-hot-fill text-orange"></i>
-                                            <span class="fw-bold text-dark" style="font-size: 0.88rem;"><?= htmlspecialchars((string)$kode) ?></span>
-                                            <span class="text-muted small">&bull; <?= htmlspecialchars($tanggal) ?></span>
-                                        </div>
-                                        <span class="<?= $isDone ? 'status-pill-done' : 'status-pill-active' ?>">
-                                            <?= htmlspecialchars((string)$statusText) ?>
-                                        </span>
-                                    </div>
 
-                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
-                                        <div>
-                                            <h6 class="fw-bold text-dark mb-1"><?= htmlspecialchars((string)$menuTitle) ?></h6>
-                                            <span class="text-muted small">
+                    <?php if (empty($orderList)): ?>
+                        <div class="tracking-card bg-white border rounded-4 text-center py-4 px-3">
+                            <div class="icon-summary-box text-orange mx-auto mb-3" style="width: 54px; height: 54px;">
+                                <i class="bi bi-bag-x fs-4"></i>
+                            </div>
+                            <h5 class="fw-bold text-dark mb-1" style="font-size: 1rem;">Belum Ada Pesanan</h5>
+                            <p class="text-muted small mb-3">Kamu belum memiliki transaksi pesanan kopi. Yuk pesan sekarang!</p>
+                            <a href="index.php?page=katalog" class="btn btn-pesan-lagi text-decoration-none">
+                                Mulai Pesan Kopi
+                            </a>
+                        </div>
+                    <?php else: ?>
+                        <div class="d-flex flex-column gap-3">
+                            <?php foreach ($orderList as $item): ?>
+                                <?php
+                                    $kode       = $item['id_pesanan'] ?? 'FKS-001';
+                                    $outlet     = $item['outlet'] ?? 'ForKos Coffee GC';
+                                    $itemsArr   = $item['items'] ?? [];
+                                    $firstQty   = (int)($item['kuantitas'] ?? 1);
+                                    $firstName  = $item['item_nama'] ?? 'Pesanan Kopi ForKos';
+                                    $extraCount = max(0, count($itemsArr) - 1);
+                                    $menuTitle  = $firstQty . 'x ' . $firstName . ($extraCount > 0 ? " (+{$extraCount} menu lainnya)" : '');
+                                    $calcSub    = 0;
+                                    foreach ($itemsArr as $it) {
+                                        $calcSub += ((int)($it['harga'] ?? 0)) * max(1, (int)($it['quantity'] ?? 1));
+                                    }
+                                    $itemDiskon = (int)($item['diskon_voucher'] ?? 0);
+                                    $totalHarga = $calcSub > 0 ? max(0, $calcSub - $itemDiskon) : ($item['total_harga'] ?? 0);
+                                    $statusText = $item['status'] ?? 'Sedang Dibuat';
+                                    $tanggal    = !empty($item['created_at']) ? date('d M Y, H:i', strtotime($item['created_at'])) : 'Hari ini';
+                                    $isDone     = (strtolower($statusText) === 'selesai');
+                                ?>
+                                <a href="index.php?page=pesanan&detail=<?= urlencode((string)$kode) ?>" class="text-decoration-none text-dark d-block">
+                                    <div class="order-list-card">
+                                        <div class="d-flex justify-content-between align-items-center gap-2 border-bottom pb-2 mb-2">
+                                            <div class="d-flex align-items-center gap-2 min-width-0">
+                                                <span class="order-mini-cup">
+                                                    <i class="bi bi-cup-hot-fill"></i>
+                                                </span>
+                                                <div class="lh-sm min-width-0">
+                                                    <span class="d-block fw-bold text-dark text-truncate" style="font-size: 0.84rem;"><?= htmlspecialchars((string)$kode) ?></span>
+                                                    <span class="d-block text-muted" style="font-size: 0.7rem;"><?= htmlspecialchars($tanggal) ?></span>
+                                                </div>
+                                            </div>
+                                            <span class="<?= $isDone ? 'status-pill-done' : 'status-pill-active' ?>">
+                                                <?= htmlspecialchars((string)$statusText) ?>
+                                            </span>
+                                        </div>
+
+                                        <div class="mb-2">
+                                            <h6 class="fw-bold text-dark mb-1" style="font-size: 0.94rem;"><?= htmlspecialchars((string)$menuTitle) ?></h6>
+                                            <span class="text-muted d-block" style="font-size: 0.76rem;">
                                                 <i class="bi bi-geo-alt-fill text-orange me-1"></i><?= htmlspecialchars((string)$outlet) ?>
                                             </span>
                                         </div>
 
-                                        <div class="d-flex align-items-center gap-3">
-                                            <div class="text-end">
-                                                <span class="d-block text-muted" style="font-size: 0.7rem;">Total Bayar</span>
-                                                <span class="fw-bold text-orange" style="font-size: 0.95rem;">
+                                        <div class="d-flex justify-content-between align-items-center pt-2 border-top gap-2">
+                                            <div class="text-start lh-sm">
+                                                <span class="d-block text-muted" style="font-size: 0.68rem;">Total Bayar</span>
+                                                <span class="detail-total-price">
                                                     Rp<?= number_format((float)$totalHarga, 0, ',', '.') ?>
                                                 </span>
                                             </div>
-                                            <span class="btn btn-outline-tomoro btn-sm rounded-pill px-3">
+                                            <span class="btn btn-outline-ForKos btn-sm rounded-pill px-3" style="font-size: 0.76rem; white-space: nowrap;">
                                                 <i class="bi bi-qr-code me-1"></i> Lihat QR
                                             </span>
                                         </div>
                                     </div>
-                                </div>
-                            </a>
-                        <?php endforeach; ?>
-                    </div>
-                <?php endif; ?>
+                                </a>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
             </div>
         <?php endif; ?>
 

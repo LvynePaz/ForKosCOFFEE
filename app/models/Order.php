@@ -44,16 +44,30 @@ class Order {
         foreach ($items as $it) {
             $idProduk = (int)($it['id_produk'] ?? $it['id'] ?? 0);
             $qty      = max(1, (int)($it['quantity'] ?? 1));
+            $addonId  = !empty($it['id_addon']) ? (int)$it['id_addon'] : null;
             $kust     = (string)($it['kustomisasi'] ?? self::DEFAULT_KUSTOMISASI);
 
             $prod        = $productModel->findById($idProduk);
             $hargaSatuan = $prod ? (int)$prod['harga'] : (int)($it['harga'] ?? 25000);
             $namaProduk  = $prod ? $prod['nama'] : (string)($it['nama'] ?? 'Menu Kopi');
+
+            if ($addonId !== null) {
+                $stmtAddon = $this->db->prepare("SELECT nama_addon, harga_tambahan FROM addon WHERE id_addon = :aid LIMIT 1");
+                $stmtAddon->execute([':aid' => $addonId]);
+                $addonRow = $stmtAddon->fetch();
+                if ($addonRow) {
+                    $hargaSatuan += (int)$addonRow['harga_tambahan'];
+                } else {
+                    $addonId = null;
+                }
+            }
+
             $itemSub     = $hargaSatuan * $qty;
             $subtotal   += $itemSub;
 
             $verifiedItems[] = [
                 'id_produk'   => $prod ? $prod['id_produk'] : 1,
+                'id_addon'    => $addonId,
                 'nama'        => $namaProduk,
                 'quantity'    => $qty,
                 'harga'       => $hargaSatuan,
@@ -105,12 +119,13 @@ class Order {
             // 2. Insert ke tabel `detail_pesanan`
             $stmtDetail = $this->db->prepare(
                 "INSERT INTO detail_pesanan (id_pesanan, id_produk, id_addon, kuantitas, subtotal, kustomisasi)
-                 VALUES (:pid_order, :pid_prod, NULL, :qty, :sub, :kust)"
+                 VALUES (:pid_order, :pid_prod, :aid, :qty, :sub, :kust)"
             );
             foreach ($verifiedItems as $vi) {
                 $stmtDetail->execute([
                     ':pid_order' => $pesananId,
                     ':pid_prod'  => $vi['id_produk'],
+                    ':aid'       => $vi['id_addon'],
                     ':qty'       => $vi['quantity'],
                     ':sub'       => $vi['subtotal'],
                     ':kust'      => $vi['kustomisasi']
@@ -211,10 +226,11 @@ class Order {
      */
     private function hydrateOrder(array $row): array {
         $stmtItems = $this->db->prepare(
-            "SELECT dp.id_detail, dp.id_produk, dp.kuantitas, dp.subtotal, dp.kustomisasi,
-                    pr.nama_produk, pr.harga AS harga_produk
+            "SELECT dp.id_detail, dp.id_produk, dp.id_addon, dp.kuantitas, dp.subtotal, dp.kustomisasi,
+                    pr.nama_produk, pr.harga AS harga_produk, a.nama_addon, a.harga_tambahan
              FROM detail_pesanan dp
              JOIN produk pr ON pr.id_produk = dp.id_produk
+             LEFT JOIN addon a ON a.id_addon = dp.id_addon
              WHERE dp.id_pesanan = :pid
              ORDER BY dp.id_detail ASC"
         );
@@ -231,7 +247,7 @@ class Order {
                 'quantity'    => $qty,
                 'harga'       => $unitPrice,
                 'subtotal'    => (int)$ri['subtotal'],
-                'kustomisasi' => $ri['kustomisasi'] ?: self::DEFAULT_KUSTOMISASI
+                'kustomisasi' => $ri['kustomisasi'] ?: ($ri['nama_addon'] ?: self::DEFAULT_KUSTOMISASI)
             ];
         }
 

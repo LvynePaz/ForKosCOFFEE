@@ -20,14 +20,11 @@ if (!empty($cart)) {
     foreach ($cart as $c) {
         $calcSubtotal += ((int)($c['harga'] ?? 0)) * max(1, (int)($c['quantity'] ?? 1));
     }
-    $subtotal   = (isset($subtotal) && (int)$subtotal > 0) ? (int)$subtotal : $calcSubtotal;
-    $serviceFee = (isset($serviceFee) && (int)$serviceFee > 0) ? (int)$serviceFee : 2000;
-    $total      = (isset($total) && (int)$total > 0) ? (int)$total : max(0, $subtotal + $serviceFee - $discount);
+    $subtotal = (isset($subtotal) && (int)$subtotal > 0) ? (int)$subtotal : $calcSubtotal;
 } else {
-    $subtotal   = (isset($subtotal) && (int)$subtotal > 0) ? (int)$subtotal : $itemHarga;
-    $serviceFee = (isset($serviceFee) && (int)$serviceFee > 0) ? (int)$serviceFee : 2000;
-    $total      = (isset($total) && (int)$total > 0) ? (int)$total : max(0, $subtotal + $serviceFee - $discount);
+    $subtotal = (isset($subtotal) && (int)$subtotal > 0) ? (int)$subtotal : $itemHarga;
 }
+$total = max(0, $subtotal - $discount);
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -85,8 +82,8 @@ if (!empty($cart)) {
         .checkout-title {
             margin: 0;
             color: #171717;
-            font-size: 1.5rem;
-            font-weight: 400;
+            font-size: 1.25rem;
+            font-weight: 700;
         }
         .pickup-card {
             display: flex;
@@ -253,20 +250,22 @@ if (!empty($cart)) {
         .summary-row {
             display: flex;
             justify-content: space-between;
-            margin: 10px 0;
+            align-items: center;
+            margin: 8px 0;
             color: #171717;
-            font-size: .85rem;
+            font-size: .84rem;
         }
         .summary-row strong { font-weight: 700; }
         .summary-total {
-            margin-top: 12px;
-            padding-top: 14px;
+            margin-top: 10px;
+            padding-top: 12px;
             border-top: 1px solid #e9e9e9;
-            font-size: 1.05rem;
+            font-size: .94rem;
+            font-weight: 700;
         }
         .summary-total strong {
             color: var(--ForKos-orange);
-            font-size: 1.2rem;
+            font-size: 1.04rem;
         }
         .checkout-action {
             margin-top: 18px;
@@ -293,9 +292,26 @@ if (!empty($cart)) {
             background: var(--ForKos-orange-hover);
             color: #fff;
         }
-        @media (max-width: 380px) {
-            .payment-option { gap: 5px; padding: 7px 5px; }
-            .payment-option span { font-size: .62rem; }
+        @media (max-width: 575.98px) {
+            body.checkout-body { padding-bottom: 84px; }
+            .checkout-frame { border-radius: 18px; }
+            .checkout-heading { margin: 2px 0 12px; gap: 10px; }
+            .checkout-back { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 10px; font-size: .95rem; }
+            .checkout-title { font-size: 1.04rem; font-weight: 700; }
+            .pickup-card { min-height: 62px; padding: 12px 14px; gap: 12px; border-radius: 16px; }
+            .pickup-label { font-size: .76rem; }
+            .pickup-name { font-size: .92rem; }
+            .checkout-section-title { font-size: 1.02rem; font-weight: 700; margin: 18px 0 10px; }
+            .order-card { min-height: auto; padding: 12px; gap: 10px; border-radius: 16px; }
+            .order-image { width: 56px; height: 56px; flex: 0 0 56px; border-radius: 13px; font-size: 1.65rem; }
+            .order-name { margin-bottom: 4px; font-size: .92rem; }
+            .quantity-button { width: 30px; height: 30px; border-radius: 10px; }
+            .voucher-card { padding: 13px 14px; border-radius: 16px; }
+            .payment-option { min-height: 44px; padding: 0 10px; gap: 6px; border-radius: 13px; justify-content: space-between; }
+            .payment-option > i { display: none; }
+            .payment-option span { font-size: .74rem; }
+            .payment-option input { width: 15px; height: 15px; flex: 0 0 15px; }
+            .pay-button { min-height: 54px; padding: 12px 16px; border-radius: 15px; background: var(--ForKos-orange); }
         }
         @media (min-width: 768px) {
             .checkout-frame { padding: 32px; }
@@ -387,7 +403,7 @@ if (!empty($cart)) {
                             <div class="order-info">
                                 <h3 class="order-name"><?= htmlspecialchars($cNama) ?></h3>
                                 <p class="order-customization"><?= htmlspecialchars($cKust) ?><br><span class="fw-bold text-orange">Rp<?= number_format($cHarga, 0, ',', '.') ?></span></p>
-                                <a class="edit-item text-orange small text-decoration-none" href="index.php?page=katalog&amp;outlet=<?= urlencode($outletId) ?>">Ubah Item</a>
+                                <a class="edit-item text-orange small text-decoration-none" href="index.php?page=katalog&amp;outlet=<?= urlencode($outletId) ?>&amp;replace_item=<?= $cId ?>">Ubah Item</a>
                             </div>
                             <div class="quantity-control" aria-label="Jumlah item">
                                 <a href="index.php?page=checkout&amp;action=dec&amp;item_id=<?= $cId ?>&amp;outlet=<?= urlencode($outletId) ?>" class="quantity-button text-decoration-none">&minus;</a>
@@ -472,10 +488,6 @@ if (!empty($cart)) {
                     <span>Subtotal</span>
                     <strong id="subtotal">Rp<?= number_format($subtotal, 0, ',', '.') ?></strong>
                 </div>
-                <div class="summary-row">
-                    <span>Biaya layanan</span>
-                    <strong>Rp<?= number_format($serviceFee, 0, ',', '.') ?></strong>
-                </div>
                 <?php if ($discount > 0 && $selectedVoucher !== null): ?>
                     <div class="summary-row">
                         <span>Voucher (<?= htmlspecialchars($selectedVoucher['kode'] ?? '') ?>)</span>
@@ -515,7 +527,7 @@ if (!empty($cart)) {
 <script>
     (() => {
         const hargaItem = <?= $itemHarga ?>;
-        const biayaLayanan = 2000;
+        const biayaLayanan = 0;
         let jumlah = 1;
         const formatRupiah = nilai => 'Rp' + nilai.toLocaleString('id-ID');
         const jumlahEl = document.getElementById('jumlah');

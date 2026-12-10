@@ -7,12 +7,14 @@
 
 require_once dirname(__DIR__) . '/models/Product.php';
 require_once dirname(__DIR__) . '/models/Outlet.php';
+require_once dirname(__DIR__) . '/models/Addon.php';
 require_once dirname(__DIR__) . '/models/Cart.php';
 require_once dirname(__DIR__) . '/models/User.php';
 
 class KatalogController {
     private Product $productModel;
     private Outlet $outletModel;
+    private Addon $addonModel;
     private Cart $cartModel;
     private User $userModel;
 
@@ -20,12 +22,14 @@ class KatalogController {
         ?Product $prod = null,
         ?Outlet $outlet = null,
         ?Cart $cart = null,
-        ?User $user = null
+        ?User $user = null,
+        ?Addon $addon = null
     ) {
         $this->productModel = $prod ?? new Product();
         $this->outletModel  = $outlet ?? new Outlet();
         $this->cartModel    = $cart ?? new Cart();
         $this->userModel    = $user ?? new User();
+        $this->addonModel   = $addon ?? new Addon();
     }
 
     /**
@@ -43,14 +47,20 @@ class KatalogController {
         $outletName      = $outlet['nama_outlet'];
         $_SESSION['selected_outlet'] = $outletId;
 
-        // Handle tambah item ke keranjang (GET ?action=add&id=...)
-        $action = $_REQUEST['action'] ?? '';
+        // Handle tambah / ubah item keranjang (mendukung GET ?action=add&id=... dan POST dari modal add-on)
+        $action        = $_REQUEST['action'] ?? '';
+        $replaceItemId = filter_var($_REQUEST['replace_item'] ?? null, FILTER_VALIDATE_INT);
         if ($action === 'add') {
-            $productId = filter_var($_REQUEST['id'] ?? null, FILTER_VALIDATE_INT);
+            $productId  = filter_var($_REQUEST['id'] ?? null, FILTER_VALIDATE_INT);
+            $addonId    = filter_var($_REQUEST['addon_id'] ?? null, FILTER_VALIDATE_INT);
+            $customNote = trim((string)($_REQUEST['note'] ?? ''));
 
             if (!$isLoggedIn) {
                 $redirectUrl = 'index.php?page=katalog&action=add&outlet=' . urlencode($outletId)
-                    . ($productId ? '&id=' . (int)$productId : '');
+                    . ($productId ? '&id=' . (int)$productId : '')
+                    . ($addonId ? '&addon_id=' . (int)$addonId : '')
+                    . ($replaceItemId ? '&replace_item=' . (int)$replaceItemId : '')
+                    . ($customNote !== '' ? '&note=' . urlencode($customNote) : '');
                 $_SESSION['redirect_after_login'] = $redirectUrl;
                 $_SESSION['login_notice'] = 'Silakan login dengan nomor WhatsApp terlebih dahulu untuk memesan minuman.';
                 header('Location: index.php?page=login');
@@ -59,7 +69,25 @@ class KatalogController {
 
             $userId = $this->userModel->getActiveUserId();
             if ($productId) {
-                $this->cartModel->addItem($userId, (int)$productId, 1);
+                if ($replaceItemId) {
+                    $this->cartModel->replaceItem(
+                        $userId,
+                        (int)$replaceItemId,
+                        (int)$productId,
+                        $addonId ? (int)$addonId : null,
+                        $customNote !== '' ? $customNote : null
+                    );
+                    header('Location: index.php?page=checkout&outlet=' . urlencode($outletId));
+                    exit;
+                }
+
+                $this->cartModel->addItem(
+                    $userId,
+                    (int)$productId,
+                    1,
+                    $addonId ? (int)$addonId : null,
+                    $customNote !== '' ? $customNote : null
+                );
             }
 
             header('Location: index.php?page=katalog&outlet=' . urlencode($outletId) . '&added=1');
@@ -76,19 +104,22 @@ class KatalogController {
 
         $produkList = $this->productModel->getCatalog($outletId);
         $kategori   = $this->productModel->getCategories();
+        $addons     = $this->addonModel->findAll();
 
         $this->renderView('katalog', [
-            'userName'   => $_SESSION['user_name'] ?? 'Guest',
-            'outlet'     => $outletName,
-            'outletName' => $outletName,
-            'outletId'   => $outletId,
-            'produk'     => $produkList,
-            'products'   => $produkList,
-            'menus'      => $produkList,
-            'menuList'   => $produkList,
-            'kategori'   => $kategori,
-            'cartCount'  => $cartCount,
-            'cartTotal'  => $cartTotal
+            'userName'      => $_SESSION['user_name'] ?? 'Guest',
+            'outlet'        => $outletName,
+            'outletName'    => $outletName,
+            'outletId'      => $outletId,
+            'produk'        => $produkList,
+            'products'      => $produkList,
+            'menus'         => $produkList,
+            'menuList'      => $produkList,
+            'kategori'      => $kategori,
+            'addons'        => $addons,
+            'replaceItemId' => $replaceItemId ? (int)$replaceItemId : 0,
+            'cartCount'     => $cartCount,
+            'cartTotal'     => $cartTotal
         ]);
     }
 

@@ -18,10 +18,13 @@ $items = (!empty($order['items']) && is_array($order['items']))
     ];
 
 $itemCount  = count($items);
-$serviceFee = (int)($order['biaya_layanan'] ?? 2000);
 $discount   = (int)($order['diskon_voucher'] ?? 0);
 $voucherCod = (string)($order['voucher'] ?? '');
-$totalPrice = (int)($order['total_harga'] ?? 30000);
+$calcSub    = 0;
+foreach ($items as $it) {
+    $calcSub += ((int)($it['harga'] ?? 0)) * max(1, (int)($it['quantity'] ?? 1));
+}
+$totalPrice = $calcSub > 0 ? max(0, $calcSub - $discount) : (int)($order['total_harga'] ?? 0);
 $waktuOrder = !empty($order['created_at'])
     ? date('H.i', strtotime($order['created_at']))
     : date('H.i');
@@ -37,306 +40,6 @@ $qrContent = $orderId . '|' . preg_replace('/\s+/', '', (string)$pickupCode);
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
     <link rel="stylesheet" href="assets/css/style.css">
-    <style>
-        .btn-back-circle {
-            width: 38px;
-            height: 38px;
-            border-radius: 12px;
-            background: #ffffff;
-            border: 1.5px solid #e5e7eb;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            color: #1f242d;
-            flex-shrink: 0;
-            transition: all 0.2s ease;
-        }
-
-        .btn-back-circle:hover {
-            border-color: #fa5a00;
-            color: #fa5a00;
-        }
-
-        .detail-outer-container {
-            max-width: 940px;
-            margin: 0 auto;
-        }
-
-        /* Tampilan Mobile (< 992px): Satu kartu putih utuh sesuai UI terbaru */
-        @media (max-width: 991.98px) {
-            .detail-mobile-frame {
-                background: #ffffff;
-                border: 1.5px solid #ececec;
-                border-radius: 22px;
-                padding: 18px 16px 20px 16px;
-                box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04);
-            }
-
-            .detail-header-row {
-                margin-bottom: 16px;
-            }
-
-            .mobile-meta-header {
-                display: flex;
-                justify-content: space-between;
-                align-items: flex-start;
-                gap: 12px;
-                padding-bottom: 14px;
-                margin-bottom: 18px;
-                border-bottom: 1px solid #f0f0f0;
-            }
-
-            .detail-grid-layout {
-                display: flex;
-                flex-direction: column;
-                gap: 18px;
-            }
-
-            .block-stepper {
-                order: 1;
-            }
-
-            .block-pickup {
-                order: 2;
-            }
-
-            .block-items {
-                order: 3;
-                background: #ffffff;
-                border: 1.5px solid #ececec;
-                border-radius: 18px;
-                padding: 16px;
-            }
-
-            .block-actions {
-                order: 4;
-                display: flex;
-                flex-direction: column;
-                gap: 10px;
-                margin-top: 2px;
-            }
-
-            .desktop-only-card {
-                background: transparent;
-                border: none;
-                padding: 0;
-                box-shadow: none !important;
-            }
-        }
-
-        /* Tampilan Web / Desktop (>= 992px): 2 kolom seragam dengan Detail Pesanan */
-        @media (min-width: 992px) {
-            .detail-header-row {
-                margin-bottom: 24px;
-            }
-
-            .detail-grid-layout {
-                display: grid;
-                grid-template-columns: 7fr 5fr;
-                column-gap: 24px;
-                row-gap: 16px;
-                align-items: start;
-            }
-
-            .block-stepper {
-                grid-column: 1;
-                grid-row: 1 / 3;
-                align-self: start;
-            }
-
-            .block-items {
-                grid-column: 1;
-                grid-row: 3;
-                align-self: start;
-            }
-
-            .block-pickup {
-                grid-column: 2;
-                grid-row: 1;
-                align-self: start;
-            }
-
-            .block-actions {
-                grid-column: 2;
-                grid-row: 2 / 4;
-                align-self: start;
-                display: flex;
-                flex-direction: column;
-                gap: 10px;
-            }
-
-            .tracking-card {
-                background: #ffffff;
-                border: 1.5px solid #ececec;
-                border-radius: 20px;
-                padding: 20px 22px;
-            }
-        }
-
-        .order-meta-box {
-            background: #f8f9fa;
-            border-radius: 14px;
-            padding: 14px 18px;
-        }
-
-        .tracking-stepper {
-            position: relative;
-            padding-left: 0;
-            margin: 0;
-            list-style: none;
-        }
-
-        .tracking-step {
-            position: relative;
-            display: flex;
-            align-items: flex-start;
-            gap: 14px;
-            padding-bottom: 22px;
-        }
-
-        .tracking-step:last-child {
-            padding-bottom: 0;
-        }
-
-        .tracking-step::before {
-            content: "";
-            position: absolute;
-            left: 15px;
-            top: 32px;
-            bottom: 0;
-            width: 2px;
-            background-color: #e5e7eb;
-        }
-
-        .tracking-step:last-child::before {
-            display: none;
-        }
-
-        .tracking-step.done::before {
-            background-color: #fa5a00;
-        }
-
-        .step-circle {
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.85rem;
-            font-weight: 700;
-            flex-shrink: 0;
-            position: relative;
-            z-index: 1;
-            background-color: #e5e7eb;
-            color: #6b7280;
-        }
-
-        .tracking-step.done .step-circle,
-        .tracking-step.active .step-circle {
-            background-color: #fa5a00;
-            color: #ffffff;
-        }
-
-        .tracking-step.active .step-circle {
-            box-shadow: 0 0 0 6px rgba(250, 90, 0, 0.18);
-        }
-
-        .step-title {
-            font-size: 0.92rem;
-            font-weight: 700;
-            color: #1f242d;
-            margin-bottom: 2px;
-        }
-
-        .tracking-step.active .step-title {
-            color: #fa5a00;
-        }
-
-        .tracking-step.pending .step-title {
-            color: #6c757d;
-            font-weight: 600;
-        }
-
-        .step-desc {
-            font-size: 0.78rem;
-            color: #6c757d;
-            margin-bottom: 0;
-        }
-
-        .pickup-code-card {
-            background: linear-gradient(145deg, #161b29 0%, #0d111a 100%);
-            border-radius: 22px;
-            padding: 26px 22px;
-            color: #ffffff;
-            text-align: center;
-            box-shadow: 0 10px 28px rgba(13, 17, 26, 0.22);
-        }
-
-        .pickup-label {
-            font-size: 0.75rem;
-            font-weight: 700;
-            letter-spacing: 1.5px;
-            color: #fa5a00;
-            text-transform: uppercase;
-            margin-bottom: 6px;
-        }
-
-        .pickup-number {
-            font-size: 2.3rem;
-            font-weight: 800;
-            letter-spacing: 2px;
-            color: #ffffff;
-            margin-bottom: 18px;
-        }
-
-        .qr-wrapper {
-            background: #ffffff;
-            border-radius: 16px;
-            padding: 14px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            margin-bottom: 16px;
-        }
-
-        .qr-wrapper i {
-            font-size: 5.5rem;
-            line-height: 1;
-            color: #111827;
-        }
-
-        .btn-pesan-lagi {
-            background-color: #fa5a00;
-            color: #ffffff;
-            border: none;
-            border-radius: 14px;
-            padding: 12px 20px;
-            font-weight: 700;
-            font-size: 0.9rem;
-            box-shadow: 0 6px 16px rgba(250, 90, 0, 0.25);
-        }
-
-        .btn-pesan-lagi:hover {
-            background-color: #e04e00;
-            color: #ffffff;
-        }
-
-        .btn-kembali-home {
-            background-color: #ffffff;
-            color: #1f242d;
-            border: 1.5px solid #dee2e6;
-            border-radius: 14px;
-            padding: 11px 20px;
-            font-weight: 700;
-            font-size: 0.88rem;
-        }
-
-        .btn-kembali-home:hover {
-            border-color: #fa5a00;
-            color: #fa5a00;
-        }
-    </style>
 </head>
 <body class="app-body">
 
@@ -377,7 +80,7 @@ $qrContent = $orderId . '|' . preg_replace('/\s+/', '', (string)$pickupCode);
                         <i class="bi bi-chevron-left"></i>
                     </a>
                     <div>
-                        <h3 class="fw-bold text-dark mb-0" style="font-size: 1.35rem;">Detail Pelacakan</h3>
+                        <h3 class="detail-title">Detail Pelacakan</h3>
                         <p class="text-muted small mb-0 d-none d-lg-block">Tunjukkan Pick-up Code saat mengambil pesanan di outlet.</p>
                     </div>
                 </div>
@@ -487,11 +190,6 @@ $qrContent = $orderId . '|' . preg_replace('/\s+/', '', (string)$pickupCode);
                             </div>
                         <?php endforeach; ?>
 
-                        <div class="d-flex justify-content-between align-items-center py-1 border-bottom text-muted" style="font-size: 0.8rem;">
-                            <span>Biaya Layanan</span>
-                            <span class="fw-semibold text-dark">Rp<?= number_format($serviceFee, 0, ',', '.') ?></span>
-                        </div>
-
                         <?php if ($discount > 0): ?>
                             <div class="d-flex justify-content-between align-items-center py-1 border-bottom text-success" style="font-size: 0.8rem;">
                                 <span>Voucher<?= $voucherCod !== '' ? ' (' . htmlspecialchars($voucherCod) . ')' : '' ?></span>
@@ -500,27 +198,31 @@ $qrContent = $orderId . '|' . preg_replace('/\s+/', '', (string)$pickupCode);
                         <?php endif; ?>
 
                         <div class="d-flex justify-content-between align-items-center pt-2">
-                            <span class="fw-bold text-dark" style="font-size: 0.92rem;">Total Pembayaran</span>
-                            <span class="fw-bold text-orange fs-6">Rp<?= number_format($totalPrice, 0, ',', '.') ?></span>
+                            <span class="detail-total-row">Total Pembayaran</span>
+                            <span class="detail-total-price">Rp<?= number_format($totalPrice, 0, ',', '.') ?></span>
                         </div>
                     </div>
 
                     <!-- BLOK 4: Tombol Aksi -->
                     <div class="block-actions">
                         <!-- Tombol Khusus HP -->
-                        <a href="index.php?page=home&clear_orders=1" class="btn btn-pesan-lagi w-100 py-3 d-lg-none text-decoration-none">
-                            Kembali ke Home
+                        <a href="index.php?page=home&clear_orders=1" class="btn btn-pesan-lagi w-100 d-flex d-lg-none align-items-center justify-content-center gap-2 text-decoration-none">
+                            <i class="bi bi-house-door-fill"></i>
+                            <span>Kembali ke Home</span>
                         </a>
-                        <a href="index.php?page=pesanan" class="btn btn-kembali-home w-100 d-lg-none text-decoration-none">
-                            <i class="bi bi-list-ul me-1"></i> Lihat Semua Pesanan
+                        <a href="index.php?page=pesanan" class="btn btn-kembali-home w-100 d-flex d-lg-none align-items-center justify-content-center gap-2 text-decoration-none">
+                            <i class="bi bi-receipt"></i>
+                            <span>Lihat Semua Pesanan</span>
                         </a>
 
                         <!-- Tombol Khusus Web / Desktop -->
-                        <a href="index.php?page=pesanan" class="btn btn-pesan-lagi w-100 d-none d-lg-block text-decoration-none">
-                            <i class="bi bi-list-ul me-1"></i> Lihat Semua Pesanan
+                        <a href="index.php?page=pesanan" class="btn btn-pesan-lagi w-100 d-none d-lg-flex align-items-center justify-content-center gap-2 text-decoration-none">
+                            <i class="bi bi-receipt"></i>
+                            <span>Lihat Semua Pesanan</span>
                         </a>
-                        <a href="index.php?page=home&clear_orders=1" class="btn btn-kembali-home w-100 d-none d-lg-block text-decoration-none">
-                            Kembali ke Home
+                        <a href="index.php?page=home&clear_orders=1" class="btn btn-kembali-home w-100 d-none d-lg-flex align-items-center justify-content-center gap-2 text-decoration-none">
+                            <i class="bi bi-house-door"></i>
+                            <span>Kembali ke Home</span>
                         </a>
                     </div>
 
