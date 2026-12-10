@@ -12,7 +12,7 @@ require_once __DIR__ . '/Addon.php';
 require_once __DIR__ . '/Cart.php';
 
 class Order {
-    private const DEFAULT_KUSTOMISASI     = 'Reguler • Gula Normal • Tanpa topping';
+    private const DEFAULT_KUSTOMISASI     = 'Reguler, Gula Normal, Tanpa topping';
     private const READY_AFTER_SECONDS     = 60;  // 1 menit: Sedang Dibuat -> Siap Diambil
     private const COMPLETED_AFTER_SECONDS = 180; // 3 menit: Siap Diambil -> Selesai
 

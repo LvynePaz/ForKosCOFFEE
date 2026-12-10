@@ -572,7 +572,7 @@ $menuList = !empty($rawItems) ? $rawItems : [
                                                data-extra="<?= $extraHarga ?>"
                                                class="form-check-input m-0 addon-radio"
                                                <?= $idx === 0 ? 'checked' : '' ?>>
-                                        <span class="fw-semibold text-dark" style="font-size: 0.82rem;"><?= htmlspecialchars($ad['nama_addon']) ?></span>
+                                        <span class="fw-semibold text-dark" style="font-size: 0.82rem;"><?= htmlspecialchars(str_replace([' • ', '•'], ', ', (string)$ad['nama_addon'])) ?></span>
                                     </div>
                                     <span class="fw-bold flex-shrink-0 <?= $extraHarga > 0 ? 'text-orange' : 'text-muted' ?>" style="font-size: 0.78rem;">
                                         <?= $extraHarga > 0 ? '+Rp' . number_format($extraHarga, 0, ',', '.') : 'Gratis' ?>
@@ -615,7 +615,7 @@ $menuList = !empty($rawItems) ? $rawItems : [
             const label = document.getElementById('addonSubmitLabel');
             if (label) {
                 const total = modalBasePrice + extra;
-                label.textContent = 'Tambah ke Keranjang • Rp' + total.toLocaleString('id-ID');
+                label.textContent = 'Tambah ke Keranjang - Rp' + total.toLocaleString('id-ID');
             }
         }
 
@@ -645,7 +645,7 @@ $menuList = !empty($rawItems) ? $rawItems : [
             }
             modalBasePrice = Number(productPrice || 0);
             document.getElementById('modalProductId').value = productId;
-            document.getElementById('modalProductMeta').textContent = productName + ' • Rp' + modalBasePrice.toLocaleString('id-ID');
+            document.getElementById('modalProductMeta').textContent = productName + ' - Rp' + modalBasePrice.toLocaleString('id-ID');
 
             const firstRadio = document.querySelector('#addonOptionsList .addon-radio');
             if (firstRadio) {

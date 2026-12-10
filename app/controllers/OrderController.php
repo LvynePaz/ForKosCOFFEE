@@ -92,7 +92,7 @@ class OrderController extends Controller {
                         'nama'        => $product['nama'],
                         'quantity'    => $quantity,
                         'harga'       => $product['harga'],
-                        'kustomisasi' => 'Reguler • Gula Normal • Tanpa topping'
+                        'kustomisasi' => 'Reguler, Gula Normal, Tanpa topping'
                     ];
                 }
             }
