@@ -257,7 +257,7 @@ if ($detailParam !== null && !empty($orderList)) {
                                     <?php
                                         $qtyItem  = max(1, (int)($it['quantity'] ?? 1));
                                         $namaItem = $it['nama'] ?? 'Menu Kopi';
-                                        $kustItem = $it['kustomisasi'] ?? 'Reguler • Gula Normal • Tanpa topping';
+                                        $kustItem = str_replace([' • ', '•'], ', ', (string)($it['kustomisasi'] ?? 'Reguler, Gula Normal, Tanpa topping'));
                                         $subItem  = ((int)($it['harga'] ?? 0)) * $qtyItem;
                                     ?>
                                     <div class="d-flex justify-content-between align-items-start mb-2 pb-2 border-bottom">

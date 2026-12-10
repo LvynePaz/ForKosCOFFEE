@@ -11,7 +11,7 @@ require_once __DIR__ . '/Product.php';
 require_once __DIR__ . '/Cart.php';
 
 class Order {
-    private const DEFAULT_KUSTOMISASI = 'Reguler • Gula Normal • Tanpa topping';
+    private const DEFAULT_KUSTOMISASI = 'Reguler, Gula Normal, Tanpa topping';
 
     private PDO $db;
 

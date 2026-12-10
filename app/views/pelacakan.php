@@ -13,7 +13,7 @@ $items = (!empty($order['items']) && is_array($order['items']))
             'nama'        => $order['item_nama'] ?? 'Caramel Macchiato',
             'quantity'    => $order['kuantitas'] ?? 1,
             'harga'       => $order['subtotal'] ?? 28000,
-            'kustomisasi' => $order['kustomisasi'] ?? 'Reguler • Gula Normal • Tanpa topping',
+            'kustomisasi' => $order['kustomisasi'] ?? 'Reguler, Gula Normal, Tanpa topping',
         ]
     ];
 
@@ -174,7 +174,7 @@ $qrContent = $orderId . '|' . preg_replace('/\s+/', '', (string)$pickupCode);
                             <?php
                                 $qtyItem  = max(1, (int)($it['quantity'] ?? 1));
                                 $namaItem = $it['nama'] ?? 'Menu Kopi';
-                                $kustItem = $it['kustomisasi'] ?? 'Reguler • Gula Normal • Tanpa topping';
+                                $kustItem = str_replace([' • ', '•'], ', ', (string)($it['kustomisasi'] ?? 'Reguler, Gula Normal, Tanpa topping'));
                                 $subItem  = ((int)($it['harga'] ?? 0)) * $qtyItem;
                             ?>
                             <div class="d-flex justify-content-between align-items-start mb-2 pb-2 border-bottom">
