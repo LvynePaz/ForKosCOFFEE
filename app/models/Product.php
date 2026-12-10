@@ -5,7 +5,7 @@
  * Dokumen SDD: Bab 4.1 & Bab 4.3 (Tabel produk)
  */
 
-require_once dirname(__DIR__) . '/config/Database.php';
+require_once dirname(__DIR__) . '/core/Database.php';
 require_once __DIR__ . '/Outlet.php';
 
 class Product {
@@ -97,12 +97,5 @@ class Product {
             'stok'      => (int)$r['stok'],
             'gambar'    => 'assets/img/kopi.png'
         ];
-    }
-
-    /**
-     * Mengambil daftar kategori unik yang tersedia
-     */
-    public function getCategories(): array {
-        return ['Semua', 'Kopi', 'Non-Kopi', 'Makanan', 'Snack'];
     }
 }

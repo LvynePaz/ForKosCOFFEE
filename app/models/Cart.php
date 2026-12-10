@@ -5,7 +5,7 @@
  * Dokumen SDD: Bab 4.1 & Bab 4.3 (Tabel keranjang & item_keranjang)
  */
 
-require_once dirname(__DIR__) . '/config/Database.php';
+require_once dirname(__DIR__) . '/core/Database.php';
 require_once __DIR__ . '/Product.php';
 require_once __DIR__ . '/Addon.php';
 
