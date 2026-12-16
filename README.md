@@ -43,7 +43,8 @@ ForKosCOFFEE/
 │   │   └── DiskonStrategy.php    # Strategy Pattern diskon (persen & nominal)
 │   └── views/
 │       ├── partials/
-│       │   └── profile_menu.php
+│       │   ├── profile_menu.php
+│       │   └── tracking_stepper.php
 │       ├── checkout.php
 │       ├── home.php
 │       ├── katalog.php
