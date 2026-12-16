@@ -54,7 +54,10 @@ class Order {
             $prod       = $productModel->findById($idProduk);
             $addon      = ($rawAddon !== null && $rawAddon > 0) ? $addonModel->findById($rawAddon) : null;
             $idAddon    = $addon ? (int)$addon['id_addon'] : null;
-            $hargaAddon = $addon ? (int)$addon['harga_tambahan'] : 0;
+            $hargaAddon = $kust !== '' ? $addonModel->sumExtraByKustomisasi($kust) : 0;
+            if ($hargaAddon === 0 && $addon && $kust === '') {
+                $hargaAddon = (int)$addon['harga_tambahan'];
+            }
 
             $hargaSatuan = $prod
                 ? ((int)$prod['harga'] + $hargaAddon)

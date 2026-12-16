@@ -64,7 +64,12 @@ class Cart {
 
         $items = [];
         foreach ($rows as $r) {
-            $unitPrice = (int)$r['harga_produk'] + (int)$r['harga_addon'];
+            $kust       = (string)($r['kustomisasi'] ?: ($r['nama_addon'] ?: self::DEFAULT_KUSTOMISASI));
+            $addonExtra = $this->addonModel->sumExtraByKustomisasi($kust);
+            if ($addonExtra === 0 && !empty($r['harga_addon']) && trim((string)$r['kustomisasi']) === '') {
+                $addonExtra = (int)$r['harga_addon'];
+            }
+            $unitPrice = (int)$r['harga_produk'] + $addonExtra;
             $qty       = max(1, (int)$r['kuantitas']);
             $itemId    = (int)$r['id_item'];
 
@@ -80,7 +85,7 @@ class Cart {
                 'gambar'      => 'assets/img/kopi.png',
                 'quantity'    => $qty,
                 'subtotal'    => $unitPrice * $qty,
-                'kustomisasi' => $r['kustomisasi'] ?: ($r['nama_addon'] ?: self::DEFAULT_KUSTOMISASI)
+                'kustomisasi' => $kust
             ];
         }
 
@@ -93,46 +98,51 @@ class Cart {
     }
 
     /**
-     * Menambahkan item produk ke tabel `item_keranjang`
+     * Menambahkan item produk ke tabel `item_keranjang` (mendukung satu atau banyak add-on)
      */
-    public function addItem(int $userId, int $productId, int $qty = 1, ?int $addonId = null, ?string $customNote = null): bool {
+    public function addItem(int $userId, int $productId, int $qty = 1, int|array|null $addonInput = null, ?string $customNote = null): bool {
         $product = $this->productModel->findById($productId);
         if (!$product) {
             return false;
         }
 
+        $requestedIds = is_array($addonInput)
+            ? $addonInput
+            : (($addonInput !== null && $addonInput > 0) ? [$addonInput] : []);
+        $addons = $this->addonModel->findByIds($requestedIds);
+
+        $addonId    = !empty($addons) ? (int)$addons[0]['id_addon'] : null;
         $addonPrice = 0;
-        $addonLabel = self::DEFAULT_KUSTOMISASI;
-        if ($addonId !== null && $addonId > 0) {
-            $addon = $this->addonModel->findById($addonId);
-            if ($addon) {
-                $addonPrice = (int)$addon['harga_tambahan'];
-                $addonLabel = (string)$addon['nama_addon'];
-            } else {
-                $addonId = null;
+        $labels     = [];
+        $hasExtra   = false;
+        foreach ($addons as $ad) {
+            $extra = (int)($ad['harga_tambahan'] ?? 0);
+            $addonPrice += $extra;
+            if ($extra > 0) {
+                $hasExtra = true;
             }
-        } else {
-            $addonId = null;
+        }
+        foreach ($addons as $ad) {
+            $name = str_replace([' • ', '•'], ', ', trim((string)$ad['nama_addon']));
+            if ($hasExtra && count($addons) > 1 && stripos($name, 'Tanpa topping') !== false) {
+                $name = trim(str_ireplace([', Tanpa topping', 'Tanpa topping'], '', $name));
+            }
+            if ($name !== '') {
+                $labels[] = $name;
+            }
         }
 
+        $addonLabel  = !empty($labels) ? implode(', ', $labels) : self::DEFAULT_KUSTOMISASI;
         $kustomisasi = trim((string)$customNote) !== '' ? trim((string)$customNote) : $addonLabel;
         $unitPrice   = (int)$product['harga'] + $addonPrice;
         $qty         = max(1, $qty);
         $cartId      = $this->getOrCreateCartId($userId);
 
-        if ($addonId === null) {
-            $check = $this->db->prepare(
-                "SELECT id_item, kuantitas FROM item_keranjang 
-                 WHERE id_keranjang = :cid AND id_produk = :pid AND id_addon IS NULL LIMIT 1"
-            );
-            $check->execute([':cid' => $cartId, ':pid' => $productId]);
-        } else {
-            $check = $this->db->prepare(
-                "SELECT id_item, kuantitas FROM item_keranjang 
-                 WHERE id_keranjang = :cid AND id_produk = :pid AND id_addon = :aid LIMIT 1"
-            );
-            $check->execute([':cid' => $cartId, ':pid' => $productId, ':aid' => $addonId]);
-        }
+        $check = $this->db->prepare(
+            "SELECT id_item, kuantitas FROM item_keranjang 
+             WHERE id_keranjang = :cid AND id_produk = :pid AND kustomisasi = :kust LIMIT 1"
+        );
+        $check->execute([':cid' => $cartId, ':pid' => $productId, ':kust' => $kustomisasi]);
         $existing = $check->fetch();
 
         if ($existing) {
@@ -171,7 +181,7 @@ class Cart {
         int $userId,
         int $replaceItemId,
         int $productId,
-        ?int $addonId = null,
+        int|array|null $addonInput = null,
         ?string $customNote = null
     ): bool {
         if (!$this->productModel->findById($productId)) {
@@ -190,7 +200,7 @@ class Cart {
         $del = $this->db->prepare("DELETE FROM item_keranjang WHERE id_item = :id AND id_keranjang = :cid");
         $del->execute([':id' => $replaceItemId, ':cid' => $cartId]);
 
-        return $this->addItem($userId, $productId, 1, $addonId, $customNote);
+        return $this->addItem($userId, $productId, 1, $addonInput, $customNote);
     }
 
     /**
@@ -200,7 +210,7 @@ class Cart {
         $cartId = $this->getOrCreateCartId($userId);
 
         $stmt = $this->db->prepare(
-            "SELECT ik.id_item, ik.kuantitas, p.harga AS harga_produk, COALESCE(a.harga_tambahan, 0) AS harga_addon
+            "SELECT ik.id_item, ik.kuantitas, ik.kustomisasi, p.harga AS harga_produk, COALESCE(a.harga_tambahan, 0) AS harga_addon
              FROM item_keranjang ik
              JOIN produk p ON p.id_produk = ik.id_produk
              LEFT JOIN addon a ON a.id_addon = ik.id_addon
@@ -219,7 +229,11 @@ class Cart {
             $del = $this->db->prepare("DELETE FROM item_keranjang WHERE id_item = :id AND id_keranjang = :cid");
             $del->execute([':id' => $itemId, ':cid' => $cartId]);
         } else {
-            $unitPrice = (int)$row['harga_produk'] + (int)$row['harga_addon'];
+            $addonExtra = $this->addonModel->sumExtraByKustomisasi((string)($row['kustomisasi'] ?? ''));
+            if ($addonExtra === 0 && !empty($row['harga_addon']) && trim((string)($row['kustomisasi'] ?? '')) === '') {
+                $addonExtra = (int)$row['harga_addon'];
+            }
+            $unitPrice = (int)$row['harga_produk'] + $addonExtra;
             $upd = $this->db->prepare(
                 "UPDATE item_keranjang SET kuantitas = :qty, subtotal = :sub WHERE id_item = :id AND id_keranjang = :cid"
             );

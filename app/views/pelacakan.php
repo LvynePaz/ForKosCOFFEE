@@ -28,7 +28,9 @@ $totalPrice = $calcSub > 0 ? max(0, $calcSub - $discount) : (int)($order['total_
 $waktuOrder = !empty($order['created_at'])
     ? date('H.i', strtotime($order['created_at']))
     : date('H.i');
-$qrContent = $orderId . '|' . preg_replace('/\s+/', '', (string)$pickupCode);
+$statusText   = (string)($order['status'] ?? 'Sedang Dibuat');
+$estimasiText = (string)($order['estimasi'] ?? 'Barista sedang meracik pesananmu');
+$qrContent    = $orderId . '|' . preg_replace('/\s+/', '', (string)$pickupCode);
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -115,36 +117,7 @@ $qrContent = $orderId . '|' . preg_replace('/\s+/', '', (string)$pickupCode);
                                 </div>
                             </div>
 
-                            <ul class="tracking-stepper">
-                                <li class="tracking-step done">
-                                    <div class="step-circle"><i class="bi bi-check-lg"></i></div>
-                                    <div>
-                                        <p class="step-title">Pesanan Diterima</p>
-                                        <p class="step-desc"><?= htmlspecialchars($waktuOrder) ?></p>
-                                    </div>
-                                </li>
-                                <li class="tracking-step active">
-                                    <div class="step-circle">2</div>
-                                    <div>
-                                        <p class="step-title">Sedang Dibuat</p>
-                                        <p class="step-desc">Barista sedang meracik pesananmu</p>
-                                    </div>
-                                </li>
-                                <li class="tracking-step pending">
-                                    <div class="step-circle">3</div>
-                                    <div>
-                                        <p class="step-title">Siap Diambil</p>
-                                        <p class="step-desc">&mdash;</p>
-                                    </div>
-                                </li>
-                                <li class="tracking-step pending">
-                                    <div class="step-circle">4</div>
-                                    <div>
-                                        <p class="step-title">Selesai</p>
-                                        <p class="step-desc">&mdash;</p>
-                                    </div>
-                                </li>
-                            </ul>
+                            <?php require __DIR__ . '/partials/tracking_stepper.php'; ?>
                         </div>
                     </div>
 

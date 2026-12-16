@@ -153,6 +153,8 @@ if ($detailParam !== null && !empty($orderList)) {
                 $waktuOrder = !empty($selectedOrder['created_at'])
                     ? date('H.i', strtotime($selectedOrder['created_at']))
                     : date('H.i');
+                $statusText   = (string)($selectedOrder['status'] ?? 'Sedang Dibuat');
+                $estimasiText = (string)($selectedOrder['estimasi'] ?? 'Barista sedang meracik pesananmu');
             ?>
 
             <div class="detail-outer-container">
@@ -199,36 +201,7 @@ if ($detailParam !== null && !empty($orderList)) {
                                     </div>
                                 </div>
 
-                                <ul class="tracking-stepper">
-                                    <li class="tracking-step done">
-                                        <div class="step-circle"><i class="bi bi-check-lg"></i></div>
-                                        <div>
-                                            <p class="step-title">Pesanan Diterima</p>
-                                            <p class="step-desc"><?= htmlspecialchars($waktuOrder) ?></p>
-                                        </div>
-                                    </li>
-                                    <li class="tracking-step active">
-                                        <div class="step-circle">2</div>
-                                        <div>
-                                            <p class="step-title">Sedang Dibuat</p>
-                                            <p class="step-desc">Barista sedang meracik pesananmu</p>
-                                        </div>
-                                    </li>
-                                    <li class="tracking-step pending">
-                                        <div class="step-circle">3</div>
-                                        <div>
-                                            <p class="step-title">Siap Diambil</p>
-                                            <p class="step-desc">—</p>
-                                        </div>
-                                    </li>
-                                    <li class="tracking-step pending">
-                                        <div class="step-circle">4</div>
-                                        <div>
-                                            <p class="step-title">Selesai</p>
-                                            <p class="step-desc">—</p>
-                                        </div>
-                                    </li>
-                                </ul>
+                                <?php require __DIR__ . '/partials/tracking_stepper.php'; ?>
                             </div>
                         </div>
 
