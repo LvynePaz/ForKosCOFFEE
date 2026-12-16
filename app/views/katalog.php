@@ -313,6 +313,36 @@ $menuList = !empty($rawItems) ? $rawItems : [
             border-color: var(--ForKos-orange, #fa5a00);
         }
 
+        .addon-option-card .form-check-input:focus {
+            border-color: var(--ForKos-orange, #fa5a00);
+            box-shadow: 0 0 0 0.2rem rgba(250, 90, 0, 0.18);
+        }
+
+        .addon-group-legend {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: #1f242d;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .addon-group-hint {
+            font-size: 0.68rem;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: #f3f4f6;
+            color: #4b5563;
+        }
+
+        .addon-group-hint.multi {
+            background: #fff5ef;
+            color: var(--ForKos-orange, #fa5a00);
+        }
+
         .addon-submit-btn {
             background-color: var(--ForKos-orange, #fa5a00);
             color: #ffffff;
@@ -499,6 +529,15 @@ $menuList = !empty($rawItems) ? $rawItems : [
             <?php endforeach; ?>
         </div>
 
+        <div id="menuEmptyState" class="text-center py-4 px-3 d-none">
+            <div class="mx-auto mb-2 d-flex align-items-center justify-content-center"
+                 style="width: 48px; height: 48px; border-radius: 14px; background: #fff5ef; color: #fa5a00;">
+                <i class="bi bi-search fs-5"></i>
+            </div>
+            <h6 class="fw-bold text-dark mb-1" style="font-size: 0.94rem;">Menu tidak ditemukan</h6>
+            <p class="text-muted small mb-0">Coba gunakan kata kunci atau kategori lain.</p>
+        </div>
+
         <!-- Floating Cart Bar (Kotak Keranjang Saat Ada Menu Dipilih) -->
         <?php if (!empty($cartCount) && $cartCount > 0): ?>
             <div class="fixed-bottom d-flex justify-content-center floating-cart-bar-container" style="z-index: 1040;">
@@ -537,8 +576,11 @@ $menuList = !empty($rawItems) ? $rawItems : [
         </a>
     </div>
 
-    <!-- Modal Kustomisasi Add-on -->
     <?php if (!empty($addons)): ?>
+    <?php
+        $baseAddons  = array_values(array_filter($addons, fn(array $a): bool => (int)($a['harga_tambahan'] ?? 0) <= 0));
+        $extraAddons = array_values(array_filter($addons, fn(array $a): bool => (int)($a['harga_tambahan'] ?? 0) > 0));
+    ?>
     <div class="modal fade" id="addonModal" tabindex="-1" aria-labelledby="addonModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-sm-fullscreen-down">
             <div class="modal-content addon-modal-content">
@@ -559,27 +601,58 @@ $menuList = !empty($rawItems) ? $rawItems : [
                         </div>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                     </div>
-                    <div class="modal-body px-4 py-3">
-                        <span class="d-block fw-bold text-dark mb-2" style="font-size: 0.82rem;">Pilih Add-on</span>
-                        <div class="d-flex flex-column gap-2" id="addonOptionsList">
-                            <?php foreach ($addons as $idx => $ad): ?>
-                                <?php $extraHarga = (int)($ad['harga_tambahan'] ?? 0); ?>
-                                <label class="addon-option-card d-flex justify-content-between align-items-center gap-2 <?= $idx === 0 ? 'is-selected' : '' ?>">
-                                    <div class="d-flex align-items-center gap-2">
-                                        <input type="radio"
-                                               name="addon_id"
-                                               value="<?= (int)$ad['id_addon'] ?>"
-                                               data-extra="<?= $extraHarga ?>"
-                                               class="form-check-input m-0 addon-radio"
-                                               <?= $idx === 0 ? 'checked' : '' ?>>
-                                        <span class="fw-semibold text-dark" style="font-size: 0.82rem;"><?= htmlspecialchars(str_replace([' • ', '•'], ', ', (string)$ad['nama_addon'])) ?></span>
-                                    </div>
-                                    <span class="fw-bold flex-shrink-0 <?= $extraHarga > 0 ? 'text-orange' : 'text-muted' ?>" style="font-size: 0.78rem;">
-                                        <?= $extraHarga > 0 ? '+Rp' . number_format($extraHarga, 0, ',', '.') : 'Gratis' ?>
-                                    </span>
-                                </label>
-                            <?php endforeach; ?>
-                        </div>
+                    <div class="modal-body px-4 py-3" id="addonOptionsList" style="max-height: 60vh; overflow-y: auto;">
+                        <?php if (!empty($baseAddons)): ?>
+                            <fieldset class="border-0 p-0 m-0 <?= !empty($extraAddons) ? 'mb-3' : '' ?>">
+                                <legend class="addon-group-legend w-100">
+                                    <span>Preferensi Penyajian</span>
+                                    <span class="addon-group-hint">Pilih 1</span>
+                                </legend>
+                                <div class="d-flex flex-column gap-2">
+                                    <?php foreach ($baseAddons as $idx => $ad): ?>
+                                        <label class="addon-option-card d-flex justify-content-between align-items-center gap-2 <?= $idx === 0 ? 'is-selected' : '' ?>">
+                                            <span class="d-flex align-items-center gap-2">
+                                                <input type="radio"
+                                                       name="addon_base"
+                                                       value="<?= (int)$ad['id_addon'] ?>"
+                                                       data-extra="0"
+                                                       class="form-check-input m-0 addon-input addon-base-radio"
+                                                       <?= $idx === 0 ? 'checked' : '' ?>>
+                                                <span class="fw-semibold text-dark" style="font-size: 0.82rem;"><?= htmlspecialchars(str_replace([' • ', '•'], ', ', (string)$ad['nama_addon'])) ?></span>
+                                            </span>
+                                            <span class="fw-bold flex-shrink-0 text-muted" style="font-size: 0.78rem;">Gratis</span>
+                                        </label>
+                                    <?php endforeach; ?>
+                                </div>
+                            </fieldset>
+                        <?php endif; ?>
+
+                        <?php if (!empty($extraAddons)): ?>
+                            <fieldset class="border-0 p-0 m-0">
+                                <legend class="addon-group-legend w-100">
+                                    <span>Tambahan Extra</span>
+                                    <span class="addon-group-hint multi">Bisa pilih lebih dari 1</span>
+                                </legend>
+                                <div class="d-flex flex-column gap-2">
+                                    <?php foreach ($extraAddons as $ad): ?>
+                                        <?php $extraHarga = (int)($ad['harga_tambahan'] ?? 0); ?>
+                                        <label class="addon-option-card d-flex justify-content-between align-items-center gap-2">
+                                            <span class="d-flex align-items-center gap-2">
+                                                <input type="checkbox"
+                                                       name="addon_extras[]"
+                                                       value="<?= (int)$ad['id_addon'] ?>"
+                                                       data-extra="<?= $extraHarga ?>"
+                                                       class="form-check-input m-0 addon-input addon-extra-check">
+                                                <span class="fw-semibold text-dark" style="font-size: 0.82rem;"><?= htmlspecialchars(str_replace([' • ', '•'], ', ', (string)$ad['nama_addon'])) ?></span>
+                                            </span>
+                                            <span class="fw-bold flex-shrink-0 text-orange" style="font-size: 0.78rem;">
+                                                +Rp<?= number_format($extraHarga, 0, ',', '.') ?>
+                                            </span>
+                                        </label>
+                                    <?php endforeach; ?>
+                                </div>
+                            </fieldset>
+                        <?php endif; ?>
                     </div>
                     <div class="modal-footer border-top-0 px-4 pb-4 pt-1">
                         <button type="submit" id="addonSubmitBtn" class="btn addon-submit-btn w-100 d-flex align-items-center justify-content-center gap-2">
@@ -601,15 +674,15 @@ $menuList = !empty($rawItems) ? $rawItems : [
         let modalBasePrice = 0;
 
         function updateAddonModalState() {
-            const radios = document.querySelectorAll('#addonOptionsList .addon-radio');
+            const inputs = document.querySelectorAll('#addonOptionsList .addon-input');
             let extra = 0;
-            radios.forEach((radio) => {
-                const card = radio.closest('.addon-option-card');
+            inputs.forEach((input) => {
+                const card = input.closest('.addon-option-card');
                 if (card) {
-                    card.classList.toggle('is-selected', radio.checked);
+                    card.classList.toggle('is-selected', input.checked);
                 }
-                if (radio.checked) {
-                    extra = Number(radio.dataset.extra || 0);
+                if (input.checked) {
+                    extra += Number(input.dataset.extra || 0);
                 }
             });
             const label = document.getElementById('addonSubmitLabel');
@@ -619,8 +692,8 @@ $menuList = !empty($rawItems) ? $rawItems : [
             }
         }
 
-        document.querySelectorAll('#addonOptionsList .addon-radio').forEach((radio) => {
-            radio.addEventListener('change', updateAddonModalState);
+        document.querySelectorAll('#addonOptionsList .addon-input').forEach((input) => {
+            input.addEventListener('change', updateAddonModalState);
         });
 
         const addonForm = document.querySelector('#addonModal form');
@@ -647,10 +720,13 @@ $menuList = !empty($rawItems) ? $rawItems : [
             document.getElementById('modalProductId').value = productId;
             document.getElementById('modalProductMeta').textContent = productName + ' - Rp' + modalBasePrice.toLocaleString('id-ID');
 
-            const firstRadio = document.querySelector('#addonOptionsList .addon-radio');
-            if (firstRadio) {
-                firstRadio.checked = true;
+            const firstBase = document.querySelector('#addonOptionsList .addon-base-radio');
+            if (firstBase) {
+                firstBase.checked = true;
             }
+            document.querySelectorAll('#addonOptionsList .addon-extra-check').forEach((cb) => {
+                cb.checked = false;
+            });
             updateAddonModalState();
 
             bootstrap.Modal.getOrCreateInstance(modalEl).show();
@@ -669,15 +745,25 @@ $menuList = !empty($rawItems) ? $rawItems : [
         function filterMenu() {
             const kataKunci = document.getElementById('searchMenuInput').value.toLowerCase();
             const cards = document.querySelectorAll('.menu-card-col');
+            let visibleCount = 0;
 
             cards.forEach(card => {
                 const namaMenu = card.getAttribute('data-nama');
                 const katMenu  = card.getAttribute('data-kategori');
                 const cocokNama = namaMenu.includes(kataKunci);
                 const cocokKat  = (kategoriAktif === 'Semua' || katMenu.toLowerCase() === kategoriAktif.toLowerCase());
+                const tampil    = (cocokNama && cocokKat);
 
-                card.style.display = (cocokNama && cocokKat) ? '' : 'none';
+                card.style.display = tampil ? '' : 'none';
+                if (tampil) {
+                    visibleCount++;
+                }
             });
+
+            const emptyState = document.getElementById('menuEmptyState');
+            if (emptyState) {
+                emptyState.classList.toggle('d-none', visibleCount > 0);
+            }
         }
     </script>
 </body>

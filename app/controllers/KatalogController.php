@@ -51,15 +51,33 @@ class KatalogController extends Controller {
         $replaceItemId = filter_var($_REQUEST['replace_item'] ?? null, FILTER_VALIDATE_INT);
         if ($action === 'add') {
             $productId  = filter_var($_REQUEST['id'] ?? null, FILTER_VALIDATE_INT);
-            $addonId    = filter_var($_REQUEST['addon_id'] ?? null, FILTER_VALIDATE_INT);
             $customNote = trim((string)($_REQUEST['note'] ?? ''));
+
+            $addonIds  = [];
+            $baseAddon = filter_var($_REQUEST['addon_base'] ?? null, FILTER_VALIDATE_INT);
+            if ($baseAddon && $baseAddon > 0) {
+                $addonIds[] = (int)$baseAddon;
+            }
+            $rawExtras = $_REQUEST['addon_extras']
+                ?? ($_REQUEST['addon_ids'] ?? (isset($_REQUEST['addon_id']) ? [$_REQUEST['addon_id']] : []));
+            if (is_array($rawExtras)) {
+                foreach ($rawExtras as $ex) {
+                    $idVal = filter_var($ex, FILTER_VALIDATE_INT);
+                    if ($idVal && $idVal > 0) {
+                        $addonIds[] = (int)$idVal;
+                    }
+                }
+            }
+            $addonIds = array_values(array_unique($addonIds));
 
             if (!$isLoggedIn) {
                 $redirectUrl = 'index.php?page=katalog&action=add&outlet=' . urlencode($outletId)
                     . ($productId ? '&id=' . (int)$productId : '')
-                    . ($addonId ? '&addon_id=' . (int)$addonId : '')
                     . ($replaceItemId ? '&replace_item=' . (int)$replaceItemId : '')
                     . ($customNote !== '' ? '&note=' . urlencode($customNote) : '');
+                foreach ($addonIds as $aid) {
+                    $redirectUrl .= '&addon_ids[]=' . (int)$aid;
+                }
                 $_SESSION['redirect_after_login'] = $redirectUrl;
                 $_SESSION['login_notice'] = 'Silakan login dengan nomor WhatsApp terlebih dahulu untuk memesan minuman.';
                 header('Location: index.php?page=login');
@@ -68,12 +86,13 @@ class KatalogController extends Controller {
 
             $userId = $this->userModel->getActiveUserId();
             if ($productId) {
+                $addonParam = !empty($addonIds) ? $addonIds : null;
                 if ($replaceItemId) {
                     $this->cartModel->replaceItem(
                         $userId,
                         (int)$replaceItemId,
                         (int)$productId,
-                        $addonId ? (int)$addonId : null,
+                        $addonParam,
                         $customNote !== '' ? $customNote : null
                     );
                     header('Location: index.php?page=checkout&outlet=' . urlencode($outletId));
@@ -84,7 +103,7 @@ class KatalogController extends Controller {
                     $userId,
                     (int)$productId,
                     1,
-                    $addonId ? (int)$addonId : null,
+                    $addonParam,
                     $customNote !== '' ? $customNote : null
                 );
             }
